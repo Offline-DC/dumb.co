@@ -158,6 +158,8 @@ const img = { duck: await webp(duck, { width: 240 }) };
 
     .duck{display:block; width:120px; height:auto; margin:4px auto 28px;}
     .quiz-card.live-porting{margin:40px 0 0;}
+    /* Transfer screen: moving a number takes it off their current phone, so wait for the dumbphone. */
+    .transfer-wait{margin:-8px 0 24px; text-align:center; font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:15px; line-height:1.45; font-weight:700; color:#000; -webkit-font-smoothing:antialiased;}
     .live-porting .quiz-actions{margin-top:18px;}
     [data-portal-note]:empty{display:none;}
 
@@ -209,6 +211,7 @@ const img = { duck: await webp(duck, { width: 240 }) };
     <section class="state quiz" data-state="rec-transfer">
       <div class="quiz-body">
         <QuizTransferCard />
+        <p class="transfer-wait">wait until ur dumbphone arrives before u continue. ur number moves off ur current phone when u activate.</p>
         <p class="msg" data-activate-msg role="alert"></p>
         <div class="quiz-actions">
           <QuizButton data-activate>continue</QuizButton>
