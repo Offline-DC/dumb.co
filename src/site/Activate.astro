@@ -31,7 +31,7 @@
  * feel like a different site (Nov 19). Our voice, logo and duck stay.
  * Not in the sitemap, noindex.
  */
-import { webp } from "./lib/assets";
+import { webp, A } from "./lib/assets";
 import fontsCss from "../../public/fonts.css?raw";
 import duck from "./assets/brand/duck-dance.png";
 /* The quiz pieces are shared with dumb.co/mobile (src/pages/mobile.astro):
@@ -158,6 +158,16 @@ const img = { duck: await webp(duck, { width: 240 }) };
 
     .duck{display:block; width:120px; height:auto; margin:4px auto 28px;}
     .quiz-card.live-porting{margin:40px 0 0;}
+    /* "this link doesn't work": the site's 404 look (src/pages/404.astro) */
+    body.is-missing{background:#F9F594;}
+    body.is-missing .brand{display:none;}
+    .state.missing.on{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; margin-top:0;
+      text-align:center; color:#111; font-family:"Helvetica Now Display", "Helvetica Neue", Helvetica, Arial, sans-serif;}
+    .missing-logo{width:200px; max-width:60vw;}
+    .state.missing h1{font-size:28px; line-height:1.2; margin:0; font-weight:700;}
+    .state.missing p{max-width:420px; font-size:16px; line-height:1.45; color:#111;}
+    .state.missing p a{color:#111; text-decoration:underline;}
+    .state.missing a.home{display:inline-block; padding:12px 20px; border-radius:100px; background:#111; color:#F9F594; text-decoration:none; font-weight:700;}
     /* Transfer screen: moving a number takes it off their current phone, so wait for the dumbphone. */
     .transfer-wait{margin:-8px 0 24px; text-align:center; font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:15px; line-height:1.45; font-weight:700; color:#000; -webkit-font-smoothing:antialiased;}
     .live-porting .quiz-actions{margin-top:18px;}
@@ -177,9 +187,12 @@ const img = { duck: await webp(duck, { width: 240 }) };
       <h1>one sec…</h1>
     </section>
 
-    <section class="state" data-state="missing">
-      <h1>this link doesn't work</h1>
-      <p class="lead">check u opened the latest email from us. still stuck? we'll sort it out: call <a data-support-phone></a> or email <a data-support-email></a>.</p>
+    <!-- Styled like the site's 404 page (src/pages/404.astro): yellow page, logo, pill button home. -->
+    <section class="state missing" data-state="missing">
+      <img class="missing-logo" src={A.logo} alt="dumb.co" />
+      <h1>oops, this link doesn't work :(</h1>
+      <p>to activate ur phone make sure u click on the link in the latest email from us.<br>still stuck? call <a data-support-phone></a> or email <a data-support-email></a>.</p>
+      <a class="home" href={base}>go back home</a>
     </section>
 
     <section class="state" data-state="error">
@@ -285,6 +298,7 @@ const img = { duck: await webp(duck, { width: 240 }) };
     }
     function show(state) {
       $$("[data-state]").forEach(function (s) { s.classList.toggle("on", s.getAttribute("data-state") === state); });
+      document.body.classList.toggle("is-missing", state === "missing");
       window.scrollTo(0, 0);
     }
     function support(s) {
