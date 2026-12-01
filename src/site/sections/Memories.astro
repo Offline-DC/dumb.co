@@ -29,7 +29,7 @@ const H = Astro.props.h1 ? "h1" : "h2";
             {ev.vimeoId && (
               <div class="mem-tile video">
                 <div class="mt-video">
-                  <iframe src={`https://player.vimeo.com/video/${ev.vimeoId}?title=0&byline=0&portrait=0&color=000000`}
+                  <iframe src={`https://player.vimeo.com/video/${ev.vimeoId}?title=0&byline=0&portrait=0&color=000000&dnt=1`}
                     title={ev.name} loading="lazy"
                     allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
                 </div>

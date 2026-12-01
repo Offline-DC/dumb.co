@@ -2,6 +2,11 @@
 /* Analytics, on dumb.co only -- preview and local visits stay out of the
    numbers.
 
+   PRIVACY SIGNALS: neither GTM nor GA loads when the browser sends Global
+   Privacy Control (navigator.globalPrivacyControl) or Do Not Track
+   (navigator.doNotTrack / window.doNotTrack = "1"). The privacy policy says
+   so -- keep the OPTED_OUT check on both blocks below if either changes.
+
    GOOGLE TAG MANAGER: put the container id (GTM-XXXXXXX, from
    tagmanager.google.com > the container > top right) in GTM_ID below and
    the standard snippet goes in on every page. Tags are then managed in
@@ -28,7 +33,9 @@ const GTM_LAYER = "gtmDataLayer";
 ---
 {GTM_ID && (
   <script is:inline define:vars={{ GTM_ID, GTM_LAYER }}>
-    if(/(^|\.)dumb\.co$/.test(location.hostname)){
+    var OPTED_OUT = navigator.globalPrivacyControl === true ||
+      navigator.doNotTrack === "1" || window.doNotTrack === "1";
+    if(!OPTED_OUT && /(^|\.)dumb\.co$/.test(location.hostname)){
       (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});
       var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';
       j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
@@ -37,7 +44,9 @@ const GTM_LAYER = "gtmDataLayer";
   </script>
 )}
 <script is:inline>
-  if(/(^|\.)dumb\.co$/.test(location.hostname)){
+  var OPTED_OUT = navigator.globalPrivacyControl === true ||
+    navigator.doNotTrack === "1" || window.doNotTrack === "1";
+  if(!OPTED_OUT && /(^|\.)dumb\.co$/.test(location.hostname)){
     var ga = document.createElement("script"); ga.async = true;
     ga.src = "https://www.googletagmanager.com/gtag/js?id=G-6J99WZC0Y0";
     document.head.appendChild(ga);

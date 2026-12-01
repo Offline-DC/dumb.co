@@ -36,7 +36,7 @@ const H = Astro.props.h1 ? "h1" : "h2";
         <div class="faq-video-title">{v.title}</div>
         <div class="faq-video-embed">
           <iframe
-            src={`https://player.vimeo.com/video/${v.vimeoId}?title=0&byline=0&portrait=0&color=000000`}
+            src={`https://player.vimeo.com/video/${v.vimeoId}?title=0&byline=0&portrait=0&color=000000&dnt=1`}
             title={v.title} loading="lazy"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
             allowfullscreen></iframe>
