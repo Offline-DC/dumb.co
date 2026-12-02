@@ -10,7 +10,7 @@
   "price": "$20",
   "plan_line": "all phones come with a [plan](plans) starting at $15.99/mo + tax",
   "highlights": [
-    "$20 phone hardware with custom dumbOS + SIM card. plans start at $15.99/mo + tax, activated when u receive the phone.",
+    "$20 phone hardware with custom dumbOS + phone plan starting at $15.99/mo + tax. plan starts when u activate + u will only be charged 8 business days after it ships.",
     "**4 month minimum plan, auto-renews monthly after that.**",
     "every phone comes with the essentials: unlimited call/text, maps, signal, rideshare, 2-factor auth, bluetooth, hotspot, alarm, camera, weather + more.",
     "companion features: fwd calls from ur smartphone, sync smartphone texts + contacts, whatsapp, smart music, rideshare, podcasts.",
@@ -90,7 +90,7 @@
     }
   ],
   "plans_title": "the plans",
-  "plans_note": "4 month minimum, auto-renews monthly after that. u confirm the plan after ur purchase.",
+  "plans_note": "select ur phone plan at checkout. each plan has a 4 month minimum that begins when u activate and auto-renews monthly until cancelled.",
   "quiz_button": "take the quiz",
   "reviews_heading": "what dumb ppl say",
   "end_heading": "your life is waiting for you.",

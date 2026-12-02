@@ -13,7 +13,7 @@
     },
     {
       "question": "plan details",
-      "answer": "the dumbphone 2 comes with its own SIM and associated phone plan. alternate SIM cards and phone plans are not supported on the dumbphone and are incompatible with our custom dumbOS.\n\nwhen your dumbphone arrives, you pick the plan that best fits your lifestyle. change anytime as your journey evolves.\n\nall plans come with unlimited calls and texts in the U.S. and 1GB of data per month.\n\n**dumb — $25.99/mo + tax** (for the music streaming lovers)\ncompanion compatible, forwards calls & texts, contacts sync, smart music (spotify + apple music compatible), whatsapp, signal, rideshare, 2FA, maps, alarm clock, camera, recorder, weather, internal MP3.\n\n**dumber — $20.99/mo + tax** (most popular plan)\ncompanion compatible, forwards calls & texts, contacts sync, whatsapp, signal, rideshare, 2FA, maps, alarm clock, camera, recorder, weather, internal MP3.\n\n**dumbest — $15.99/mo + tax** (for those ready to ditch their smartphone completely)\nrideshare, 2FA, maps, alarm clock, camera, recorder, weather, internal MP3.",
+      "answer": "the dumbphone 2 comes with its own SIM and associated phone plan. alternate SIM cards and phone plans are not supported on the dumbphone and are incompatible with our custom dumbOS.\n\nwhen you order your dumbphone 2 at checkout, you’ll pick the plan that best fits your lifestyle. change anytime as your journey evolves.\n\nall plans come with unlimited calls and texts in the U.S. and 1GB of data per month.\n\n**dumb — $25.99/mo + tax** (for the music streaming lovers)\ncompanion compatible, forwards calls & texts, contacts sync, smart music (spotify + apple music compatible), whatsapp, signal, rideshare, 2FA, maps, alarm clock, camera, recorder, weather, internal MP3.\n\n**dumber — $20.99/mo + tax** (most popular plan)\ncompanion compatible, forwards calls & texts, contacts sync, whatsapp, signal, rideshare, 2FA, maps, alarm clock, camera, recorder, weather, internal MP3.\n\n**dumbest — $15.99/mo + tax** (for those ready to ditch their smartphone completely)\nrideshare, 2FA, maps, alarm clock, camera, recorder, weather, internal MP3.",
       "category": "general",
       "hidden": false
     },
@@ -78,15 +78,8 @@
       "hidden": false
     },
     {
-      "question": "how does setup work?",
-      "answer": "1. the dumbphone SIM comes pre-inserted. once you receive your dumbphone you'll register + activate your SIM on [dumb.co/mobile](https://dumb.co/mobile).\n2. pick your plan and pay.\n3. you can now power on your dumbphone. if using the dumbphone as a companion device you'll be prompted to download the dumb down app to complete setup. this is a step-by-step walkthrough for syncing contacts, logging into smart txt, and setting up call forwarding. your dumb journey has begun!",
-      "category": "tech",
-      "group": "setup",
-      "hidden": false
-    },
-    {
-      "question": "where is my SIM?",
-      "answer": "your SIM (a physical tiny white card) is installed in the SIM tray inside the dumbphone. we pre-insert it for you so you don’t have to worry about opening up phone back.\n\nyou’ll find that closed within the dumbphone is a large white card. the SIM # (IICD) is located on the back of this card. you’ll go to dumb.co/mobile to activate your new line by typing in this number.\n\nhaving trouble locating your SIM? email support@dumb.co.",
+      "question": "how do i set up my dumbphone 2?",
+      "answer": "1. choose your phone plan when you order the dumbphone at checkout.\n2. when your dumbphone 2 is delivered, check your inbox for an email from [support@dumb.co](mailto:support@dumb.co) with activation steps.\n3. once you’ve gone through those steps, turn on your dumbphone by holding the red button. walk through the onboarding steps on your dumbphone!\n\nthe phone plan starts when u activate it. the first charge to your credit card on file is 8 business days after your dumbphone has shipped.",
       "category": "tech",
       "group": "setup",
       "hidden": false
@@ -352,22 +345,5 @@
       "hidden": false
     }
   ],
-  "videos": [
-    {
-      "title": "setting up the dumbphone 2",
-      "link": "https://vimeo.com/1205491825"
-    },
-    {
-      "title": "setting up the dumb plan",
-      "link": "https://vimeo.com/1209576549"
-    },
-    {
-      "title": "setting up the dumber plan",
-      "link": "https://vimeo.com/1210262726"
-    },
-    {
-      "title": "T9 bootcamp! (& voice 2 text)",
-      "link": "https://vimeo.com/1215826540"
-    }
-  ]
+  "videos": []
 }
