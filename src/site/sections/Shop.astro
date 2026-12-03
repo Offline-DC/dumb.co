@@ -44,9 +44,10 @@ const H = Astro.props.h1 ? "h1" : "h2";
   <!-- Milk's drawers. Same .gi-drop furniture community.exe uses. -->
   <div class="gi-drops sh-drops">
     <!-- Marco's plan cards, first (Kunal, Oct 13), in a drawer: at full size they are taller than
-         the window twice over. On a phone plansDrawer() holds it open. "plan"
+         the window twice over. Open when the page loads (Eaint, Dec 3: the plans
+         should be visible without a click); it can still be closed. "plan"
          links anywhere on the page open this and scroll to it (showPlans). -->
-    <details class="gi-drop plans-drop">
+    <details class="gi-drop plans-drop" open>
       <summary>
         <span class="gi-sum"><span class="gi-name">{c.plans_title}</span></span>
         <span class="gi-chev" aria-hidden="true">+</span>
