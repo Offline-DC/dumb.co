@@ -1,0 +1,550 @@
+---
+/**
+ * dumb.co/checkout -- our own checkout page (Jack's dev brief, Dec 3 2026),
+ * replacing the buy.stripe.com Payment Link once it has passed testing.
+ *
+ * Stripe still takes the card, in its own iframes (Payment Element, Shipping
+ * Address Element), and fulfilment still hangs off checkout.session.completed
+ * in offline-payments. Everything else on the page is ours: plan picker,
+ * cases, email, promo code, "how did u hear about us?", the billing
+ * confirmation, order summary and Pay button.
+ *
+ * Talks to offline-payments (routes/checkout.js there), which holds the
+ * Stripe secret key:
+ *   POST /checkout/session           → { clientSecret }    on load
+ *   POST /checkout/session/cases     { session_id, cases }  when a case is ticked
+ *   POST /checkout/session/details   { session_id, plan, referral, confirmed_billing }
+ *                                    just before actions.confirm()
+ *   GET  /checkout/session/status?session_id=   the result screen
+ * Both POST updates run inside actions.runServerUpdate() (Stripe allows them
+ * 20 seconds) so the summary stays in step with the session.
+ *
+ * Stripe.js: the account and the stripe npm package are pinned to
+ * 2026-01-28.clover, so this loads js.stripe.com/clover/stripe.js, where the
+ * init call is stripe.initCheckout (renamed initCheckoutElementsSdk in
+ * dahlia; the code takes whichever exists).
+ *
+ * After payment Stripe sends the customer back here with ?session_id=…
+ * (CHECKOUT_RETURN_URL in offline-payments), and the page shows the result
+ * instead of the form. One page, not checkout/done: a checkout/ folder next to
+ * checkout.html would make GitHub Pages answer /checkout with the folder.
+ *
+ * ?plan=dumb|dumber|dumbest preselects the plan (the /quiz result can pass it).
+ *
+ * Keys and URLs: VITE_STRIPE_PUBLISHABLE_KEY and VITE_PAYMENT_API_URL from
+ * .env (the live publishable key and production offline-payments). To test
+ * against the sandbox, override both when starting the dev server:
+ *   VITE_STRIPE_PUBLISHABLE_KEY=pk_test_… VITE_PAYMENT_API_URL=https://<offline-payments-sandbox> npx astro dev
+ * (the sandbox needs http://localhost:4321 in EXTRA_CORS_ORIGINS).
+ *
+ * Not in the sitemap, noindex, no analytics (the page handles payment).
+ */
+import fontsCss from "../../public/fonts.css?raw";
+import QuizLogo from "../site/quiz/QuizLogo.astro";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const fontFaces = fontsCss.replace(/\/\*[\s\S]*?\*\//g, "").replace(/url\("fonts\//g, `url("${base}fonts/`).trim();
+
+const PUBLISHABLE_KEY = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || "";
+const API_URL = (import.meta.env.VITE_PAYMENT_API_URL || "https://offline-payments-cf16686ef076.herokuapp.com").replace(/\/$/, "");
+
+/* Same prices and one-liners as the /quiz result (src/pages/quiz.astro PLAN_DATA). */
+const PLANS = [
+  { tier: "dumb", name: "dumb", price: "$25.99/mo + tax", line: "texts, calls + contacts synced w/ ur smartphone, plus spotify, apple music + podcasts" },
+  { tier: "dumber", name: "dumber", price: "$20.99/mo + tax", line: "texts, calls + contacts synced w/ ur smartphone, no music streaming" },
+  { tier: "dumbest", name: "dumbest", price: "$15.99/mo + tax", line: "a standalone phone, no connection to a smartphone" },
+];
+
+/* Must match CHECKOUT_CASE_PRICES colour names in offline-payments. */
+const CASES = [
+  { colour: "yellow", label: "eggshell yellow", swatch: "#efe6a8" },
+  { colour: "pink", label: "pink", swatch: "#f3b9c8" },
+  { colour: "black", label: "black", swatch: "#1f1f1f" },
+];
+
+const SUPPORT_EMAIL = "support@dumb.co";
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>checkout - dumb.co</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="theme-color" content="#ffffff" />
+  <link rel="icon" type="image/png" href={`${base}favicon.png`} />
+  <link rel="icon" type="image/x-icon" href={`${base}favicon.ico`} />
+  <script is:inline src="https://js.stripe.com/clover/stripe.js"></script>
+  <style set:html={fontFaces}></style>
+  <style is:inline>
+    /* Same white, Gigs-like look as /activate, so the two pages feel related. */
+    :root{
+      --bg:#ffffff; --muted-bg:#f6f6f6; --line:#e5e5e5; --line-strong:#cfcfcf;
+      --text-strong:#1f1f1f; --text-weak:#6b6b6b;
+      --brand:#2b2b2b; --on-brand:#ffffff; --error:#c4372b;
+      --radius:10px;
+      --body:"Helvetica Now Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    }
+    html,body{margin:0; padding:0; background:var(--bg); color:var(--text-strong);}
+    body{font-family:var(--body); font-size:17px; line-height:26px; -webkit-text-size-adjust:100%;}
+    h1,h2,p,ul,dl,dd,fieldset{margin:0; padding:0;}
+    fieldset{border:0; min-width:0;}
+    [hidden]{display:none !important;}
+    a{color:var(--text-strong);}
+
+    main{max-width:1040px; margin:0 auto; padding:15px 24px 64px; box-sizing:border-box;}
+    .brand{display:flex; justify-content:center; color:#000; text-decoration:none;}
+    .brand:focus-visible{outline:2px solid var(--brand); outline-offset:4px;}
+
+    /* Form on the left, summary on the right; stacked on a phone (summary first). */
+    .layout{display:grid; gap:40px; margin-top:32px;}
+    @media (min-width:860px){
+      .layout{grid-template-columns:minmax(0,1fr) 360px; align-items:start;}
+      .summary{position:sticky; top:24px; order:2;}
+    }
+
+    h1{font-weight:600; font-size:30px; line-height:1.2; letter-spacing:-.01em;}
+    h2{font-weight:600; font-size:20px; line-height:1.3;}
+    .section{margin-top:36px;}
+    .section:first-child{margin-top:0;}
+    .hint{margin-top:6px; color:var(--text-weak); font-size:15px; line-height:22px;}
+    .hint a{color:var(--text-weak);}
+
+    /* Plan cards: radios dressed as bordered options. */
+    .options{display:grid; gap:12px; margin-top:14px;}
+    .option{display:flex; gap:14px; align-items:flex-start; padding:16px 18px; border:1px solid var(--line); border-radius:var(--radius); cursor:pointer;}
+    .option:has(input:checked){border-color:var(--brand); box-shadow:0 0 0 1px var(--brand);}
+    .option:has(input:focus-visible){outline:2px solid var(--brand); outline-offset:2px;}
+    .option input{margin:5px 0 0; accent-color:var(--brand); flex:none;}
+    .option-head{display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap;}
+    .option-name{font-weight:600;}
+    .option-price{color:var(--text-strong);}
+    .option-line{color:var(--text-weak); font-size:15px; line-height:21px; margin-top:2px;}
+
+    .cases{display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;}
+    .case{display:flex; align-items:center; gap:10px; padding:10px 14px; border:1px solid var(--line); border-radius:999px; cursor:pointer; font-size:16px;}
+    .case:has(input:checked){border-color:var(--brand); box-shadow:0 0 0 1px var(--brand);}
+    .case:has(input:focus-visible){outline:2px solid var(--brand); outline-offset:2px;}
+    .case:has(input:disabled){opacity:.6; cursor:default;}
+    .case input{margin:0; accent-color:var(--brand);}
+    .swatch{width:16px; height:16px; border-radius:50%; border:1px solid rgba(0,0,0,.15);}
+
+    label.field{display:block; margin-top:14px; font-size:15px; color:var(--text-weak);}
+    .input{display:block; width:100%; box-sizing:border-box; margin-top:6px; padding:12px 14px;
+      font:inherit; font-size:16px; color:var(--text-strong); background:#fff;
+      border:1px solid var(--line-strong); border-radius:8px;}
+    .input:focus{outline:none; border-color:var(--brand); box-shadow:0 0 0 1px var(--brand);}
+    .input[aria-invalid="true"]{border-color:var(--error);}
+
+    .stripe-slot{margin-top:14px; min-height:40px;} /* grows with the Element */
+
+    .ack{display:flex; gap:12px; align-items:flex-start; margin-top:14px; padding:16px 18px; background:var(--muted-bg); border-radius:var(--radius); cursor:pointer;}
+    .ack input{margin:5px 0 0; accent-color:var(--brand); flex:none;}
+    .ack-text{font-size:15px; line-height:22px;}
+
+    /* Summary */
+    .summary{border:1px solid var(--line); border-radius:var(--radius); padding:20px 22px;}
+    .rows{margin-top:14px;}
+    .row{display:flex; justify-content:space-between; gap:12px; padding:6px 0; font-size:16px;}
+    .row .muted{color:var(--text-weak);}
+    .row.total{border-top:1px solid var(--line); margin-top:8px; padding-top:14px; font-weight:600; font-size:18px;}
+    .row.discount span:last-child{color:#2f7d32;}
+    .promo{display:flex; gap:8px; margin-top:14px;}
+    .promo .input{margin-top:0;}
+    .promo-btn{flex:none; padding:0 16px; border-radius:8px; border:1px solid var(--line-strong); background:#fff; font:inherit; font-size:15px; cursor:pointer;}
+    .link{background:none; border:0; padding:0; font:inherit; font-size:14px; color:var(--text-weak); text-decoration:underline; cursor:pointer;}
+    .then{margin-top:16px; padding-top:14px; border-top:1px solid var(--line); font-size:14px; line-height:20px; color:var(--text-weak);}
+
+    .btn{display:flex; align-items:center; justify-content:center; box-sizing:border-box; width:100%; min-height:52px; margin-top:28px;
+      background:var(--brand); color:var(--on-brand); border:0; border-radius:8px; padding:14px 20px; cursor:pointer;
+      font-family:var(--body); font-weight:600; font-size:17px; text-decoration:none; -webkit-tap-highlight-color:transparent;}
+    @media (hover:hover){ .btn:hover{background:#111;} }
+    .btn:focus-visible{outline:2px solid var(--brand); outline-offset:3px;}
+    .btn:disabled{background:#d6d6d6; cursor:default;}
+
+    .msg{margin-top:12px; color:var(--error); font-size:15px; line-height:22px;}
+    .msg:empty{display:none;}
+
+    /* Loading / error / result screens */
+    .screen{max-width:520px; margin:64px auto 0; text-align:center;}
+    .screen p{margin-top:12px; color:var(--text-weak);}
+    .screen .btn{margin-top:28px;}
+  </style>
+</head>
+<body>
+  <main>
+    <a class="brand" href={base} aria-label="dumb.co home"><QuizLogo /></a>
+
+    <section class="screen" data-screen="loading" aria-live="polite">
+      <h1>one sec…</h1>
+    </section>
+
+    <section class="screen" data-screen="error" hidden>
+      <h1>something went wrong</h1>
+      <p data-error-detail>ur card hasn't been charged. try again in a minute.</p>
+      <a class="btn" href={`${base}checkout`}>try again</a>
+      <p>still stuck? email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
+    </section>
+
+    <section class="screen" data-screen="paid" hidden>
+      <h1>ur dumbphone is on its way</h1>
+      <p>we've emailed ur receipt. we'll email again when it ships, with a link to activate it when it arrives.</p>
+      <a class="btn" href={base}>back to dumb.co</a>
+    </section>
+
+    <section class="screen" data-screen="processing" hidden>
+      <h1>ur payment is processing</h1>
+      <p>we'll email u as soon as it goes through.</p>
+      <a class="btn" href={base}>back to dumb.co</a>
+    </section>
+
+    <section class="screen" data-screen="unpaid" hidden>
+      <h1>ur payment didn't go through</h1>
+      <p>ur card hasn't been charged.</p>
+      <a class="btn" href={`${base}checkout`}>try again</a>
+    </section>
+
+    <form class="layout" data-screen="form" hidden novalidate>
+      <aside class="summary" aria-labelledby="summary-title">
+        <h2 id="summary-title">ur order</h2>
+        <div class="rows" data-lines></div>
+        <div class="rows">
+          <div class="row"><span class="muted">subtotal</span><span data-subtotal>–</span></div>
+          <div class="row discount" data-discount-row hidden><span class="muted" data-discount-name>discount</span><span data-discount>–</span></div>
+          <div class="row"><span class="muted">shipping</span><span data-shipping>–</span></div>
+          <div class="row"><span class="muted">tax</span><span data-tax>calculated from ur address</span></div>
+          <div class="row total"><span>due today</span><span data-total>–</span></div>
+        </div>
+        <div class="promo" data-promo-form>
+          <input class="input" type="text" name="promo" placeholder="promo code" autocomplete="off" aria-label="promo code" />
+          <button class="promo-btn" type="button" data-apply-promo>apply</button>
+        </div>
+        <p data-promo-applied hidden><button class="link" type="button" data-remove-promo>remove promo code</button></p>
+        <p class="msg" data-promo-msg></p>
+        <p class="then" data-plan-then>then ur plan, billed monthly. pick one below.</p>
+      </aside>
+
+      <div>
+        <fieldset class="section">
+          <legend><h2>choose ur plan</h2></legend>
+          <p class="hint">not sure? <a href={`${base}quiz`}>take the quiz</a>. each plan has a 4 month minimum that begins when u activate.</p>
+          <div class="options">
+            {PLANS.map((p) => (
+              <label class="option">
+                <input type="radio" name="plan" value={p.tier} required data-price={p.price} />
+                <span>
+                  <span class="option-head"><span class="option-name">{p.name}</span><span class="option-price">{p.price}</span></span>
+                  <span class="option-line">{p.line}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <p class="msg" data-plan-msg></p>
+        </fieldset>
+
+        <fieldset class="section">
+          <legend><h2>add a case</h2></legend>
+          <p class="hint">optional. the price shows in ur order once u pick one.</p>
+          <div class="cases">
+            {CASES.map((c) => (
+              <label class="case">
+                <input type="checkbox" name="case" value={c.colour} />
+                <span class="swatch" style={`background:${c.swatch}`}></span>
+                <span>{c.label}</span>
+              </label>
+            ))}
+          </div>
+          <p class="msg" data-case-msg></p>
+        </fieldset>
+
+        <div class="section">
+          <h2>contact</h2>
+          <label class="field">email
+            <input class="input" type="email" name="email" autocomplete="email" required />
+          </label>
+          <p class="msg" data-email-msg></p>
+        </div>
+
+        <div class="section">
+          <h2>shipping</h2>
+          <p class="hint">US only. UPS Ground.</p>
+          <div class="stripe-slot" id="shipping-element"></div>
+        </div>
+
+        <div class="section">
+          <h2>payment</h2>
+          <div class="stripe-slot" id="payment-element"></div>
+        </div>
+
+        <div class="section">
+          <label class="field" style="margin-top:0">how did u hear about us?
+            <input class="input" type="text" name="referral" maxlength="300" autocomplete="off" />
+          </label>
+        </div>
+
+        <div class="section">
+          <label class="ack">
+            <input type="checkbox" name="ack" required />
+            <span class="ack-text">today u only pay for the phone{/* + cases */}, shipping and tax. <strong>ur first plan payment is due 8 days after ur phone ships</strong>, even if u haven't activated it yet. after that it's billed monthly.</span>
+          </label>
+          <p class="msg" data-ack-msg></p>
+        </div>
+
+        <button class="btn" type="submit" data-pay disabled>pay</button>
+        <p class="msg" data-pay-msg role="alert"></p>
+      </div>
+    </form>
+  </main>
+
+  <script is:inline define:vars={{ PUBLISHABLE_KEY, API_URL, base }}>
+  (() => {
+    const $ = (sel) => document.querySelector(sel);
+    const screens = document.querySelectorAll("[data-screen]");
+    const show = (name) => screens.forEach((s) => { s.hidden = s.dataset.screen !== name; });
+    const fail = (detail) => {
+      if (detail) $("[data-error-detail]").textContent = detail;
+      show("error");
+    };
+    // Stripe.js money: a formatted string, or { amount: "$1.00", minorUnitsAmount } in newer versions.
+    const money = (v) => (typeof v === "string" ? v : v && typeof v.amount === "string" ? v.amount : "");
+    const minor = (v) => (v && typeof v.minorUnitsAmount === "number" ? v.minorUnitsAmount : typeof v === "number" ? v : null);
+
+    async function api(path, options = {}) {
+      const res = await fetch(API_URL + path, {
+        ...options,
+        headers: { "content-type": "application/json", ...(options.headers || {}) },
+      });
+      let body = null;
+      try { body = await res.json(); } catch {}
+      if (!res.ok) {
+        const err = new Error((body && body.error) || `http_${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      return body;
+    }
+
+    const params = new URLSearchParams(location.search);
+    const returnedId = params.get("session_id");
+    if (returnedId) return showResult(returnedId);
+    if (!PUBLISHABLE_KEY || typeof Stripe !== "function") return fail("checkout couldn't load. try again in a minute.");
+    startCheckout();
+
+    // ---- Result (Stripe sends the customer back with ?session_id=) -------
+    async function showResult(id) {
+      try {
+        const s = await api(`/checkout/session/status?session_id=${encodeURIComponent(id)}`);
+        if (s.status === "complete" && s.payment_status === "paid") show("paid");
+        else if (s.status === "complete") show("processing");
+        else show("unpaid");
+      } catch {
+        fail("we couldn't check ur payment. if u were charged, ur receipt is in ur email.");
+      }
+    }
+
+    // ---- Checkout ---------------------------------------------------------
+    async function startCheckout() {
+      const form = $("form[data-screen=form]");
+      const payBtn = $("[data-pay]");
+      const stripe = Stripe(PUBLISHABLE_KEY);
+
+      // Preselect a plan from ?plan= (the quiz result passes it).
+      const wanted = String(params.get("plan") || "").toLowerCase();
+      const radio = form.querySelector(`input[name=plan][value="${CSS.escape(wanted)}"]`);
+      if (radio) radio.checked = true;
+
+      let sessionId = null;
+      const clientSecret = api("/checkout/session", { method: "POST", body: "{}" }).then((d) => {
+        sessionId = String(d.clientSecret).split("_secret_")[0];
+        return d.clientSecret;
+      });
+      clientSecret.catch(() => fail("checkout couldn't load. try again in a minute."));
+
+      const appearance = {
+        theme: "stripe",
+        variables: {
+          colorPrimary: "#2b2b2b",
+          colorText: "#1f1f1f",
+          colorTextSecondary: "#6b6b6b",
+          colorDanger: "#c4372b",
+          fontFamily: '"Helvetica Now Display", "Helvetica Neue", Helvetica, Arial, sans-serif',
+          fontSizeBase: "16px",
+          borderRadius: "8px",
+        },
+      };
+      const init = (stripe.initCheckoutElementsSdk || stripe.initCheckout).bind(stripe);
+      const checkout = init({
+        clientSecret,
+        elementsOptions: { appearance, fonts: [{ cssSrc: new URL(`${base}fonts.css`, location.href).href }] },
+      });
+
+      checkout.createShippingAddressElement({ fields: { phone: "always" } }).mount("#shipping-element");
+      checkout.createPaymentElement().mount("#payment-element");
+
+      let session = null;
+      let busy = false;
+      const setPayState = () => {
+        payBtn.disabled = busy || !session || session.canConfirm === false;
+        payBtn.textContent = busy ? "paying…" : session ? `pay ${money(session.total && session.total.total)}`.trim() : "pay";
+      };
+
+      function render(s) {
+        session = s;
+        const t = s.total || {};
+        const lines = $("[data-lines]");
+        lines.replaceChildren(
+          ...(s.lineItems || []).map((li) => {
+            const row = document.createElement("div");
+            row.className = "row";
+            const name = document.createElement("span");
+            name.textContent = li.quantity > 1 ? `${li.name} × ${li.quantity}` : li.name;
+            const amt = document.createElement("span");
+            amt.textContent = money(li.subtotal) || money(li.total);
+            row.append(name, amt);
+            return row;
+          }),
+        );
+        $("[data-subtotal]").textContent = money(t.subtotal) || "–";
+        $("[data-shipping]").textContent = money(t.shippingRate) || "–";
+        const tax = minor(t.taxExclusive);
+        $("[data-tax]").textContent = s.tax && s.tax.status === "ready" ? money(t.taxExclusive) : tax ? money(t.taxExclusive) : "calculated from ur address";
+        const discount = minor(t.discount);
+        $("[data-discount-row]").hidden = !discount;
+        if (discount) {
+          $("[data-discount]").textContent = `−${money(t.discount)}`;
+          const code = (s.discountAmounts || [])[0];
+          $("[data-discount-name]").textContent = code && code.promotionCode ? `promo ${code.promotionCode}` : "discount";
+        }
+        $("[data-total]").textContent = money(t.total) || "–";
+        const hasPromo = (s.discountAmounts || []).some((d) => d.promotionCode);
+        $("[data-promo-form]").hidden = hasPromo;
+        $("[data-promo-applied]").hidden = !hasPromo;
+        setPayState();
+      }
+
+      function renderPlanThen() {
+        const r = form.querySelector("input[name=plan]:checked");
+        $("[data-plan-then]").textContent = r
+          ? `then ${r.value} at ${r.dataset.price}, starting 8 days after ur phone ships.`
+          : "then ur plan, billed monthly. pick one below.";
+      }
+      renderPlanThen();
+      form.addEventListener("change", (e) => {
+        if (e.target.name === "plan") { renderPlanThen(); $("[data-plan-msg]").textContent = ""; }
+        if (e.target.name === "ack") $("[data-ack-msg]").textContent = "";
+      });
+
+      checkout.on("change", render);
+
+      let actions;
+      try {
+        const loaded = await checkout.loadActions();
+        if (loaded.type === "error") throw new Error(loaded.error && loaded.error.message);
+        actions = loaded.actions;
+      } catch {
+        return fail("checkout couldn't load. try again in a minute.");
+      }
+      render(actions.getSession());
+      show("form");
+
+      // Cases: offline-payments sets the line items (prices come from its env, never from here).
+      const caseBoxes = [...form.querySelectorAll("input[name=case]")];
+      let caseUpdate = Promise.resolve();
+      form.addEventListener("change", (e) => {
+        if (e.target.name !== "case") return;
+        const box = e.target;
+        const cases = caseBoxes.filter((b) => b.checked).map((b) => b.value);
+        $("[data-case-msg]").textContent = "";
+        caseBoxes.forEach((b) => (b.disabled = true));
+        caseUpdate = actions
+          .runServerUpdate(() => api("/checkout/session/cases", { method: "POST", body: JSON.stringify({ session_id: sessionId, cases }) }))
+          .then((r) => { if (r && r.type === "error") throw new Error(); })
+          .catch(() => {
+            box.checked = !box.checked;
+            $("[data-case-msg]").textContent = "couldn't update ur cases. try again.";
+          })
+          .finally(() => caseBoxes.forEach((b) => (b.disabled = false)));
+      });
+
+      // Email: Stripe needs it before confirming.
+      const email = form.elements.email;
+      email.addEventListener("change", async () => {
+        $("[data-email-msg]").textContent = "";
+        email.removeAttribute("aria-invalid");
+        if (!email.value.trim()) return;
+        const r = await actions.updateEmail(email.value.trim());
+        if (r.type === "error") {
+          email.setAttribute("aria-invalid", "true");
+          $("[data-email-msg]").textContent = r.error.message;
+        }
+      });
+
+      // Promo codes
+      $("[data-apply-promo]").addEventListener("click", async () => {
+        const input = form.elements.promo;
+        const code = input.value.trim();
+        $("[data-promo-msg]").textContent = "";
+        if (!code) return;
+        const r = await actions.applyPromotionCode(code);
+        if (r.type === "error") $("[data-promo-msg]").textContent = r.error.message;
+        else input.value = "";
+      });
+      form.elements.promo.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); $("[data-apply-promo]").click(); }
+      });
+      $("[data-remove-promo]").addEventListener("click", () => actions.removePromotionCode());
+
+      // Pay
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (busy) return;
+        $("[data-pay-msg]").textContent = "";
+
+        const plan = form.querySelector("input[name=plan]:checked");
+        const ack = form.elements.ack.checked;
+        let bad = null;
+        if (!plan) { $("[data-plan-msg]").textContent = "pick a plan"; bad = bad || form.querySelector("input[name=plan]"); }
+        if (!email.value.trim()) {
+          email.setAttribute("aria-invalid", "true");
+          $("[data-email-msg]").textContent = "enter ur email";
+          bad = bad || email;
+        }
+        if (!ack) { $("[data-ack-msg]").textContent = "please confirm when ur plan payments start"; bad = bad || form.elements.ack; }
+        if (bad) { bad.focus(); bad.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+
+        busy = true;
+        setPayState();
+        try {
+          await caseUpdate;
+          const er = await actions.updateEmail(email.value.trim());
+          if (er.type === "error") throw Object.assign(new Error(er.error.message), { shown: true });
+
+          const ur = await actions.runServerUpdate(() =>
+            api("/checkout/session/details", {
+              method: "POST",
+              body: JSON.stringify({
+                session_id: sessionId,
+                plan: plan.value,
+                referral: form.elements.referral.value,
+                confirmed_billing: true,
+              }),
+            }),
+          );
+          if (ur && ur.type === "error") throw new Error();
+
+          // Redirects to /checkout?session_id=… on success.
+          const r = await actions.confirm();
+          if (r.type === "error") throw Object.assign(new Error(r.error.message), { shown: true });
+        } catch (err) {
+          $("[data-pay-msg]").textContent =
+            err && err.shown && err.message ? err.message : "something went wrong, ur card hasn't been charged. try again.";
+          busy = false;
+          setPayState();
+        }
+      });
+    }
+  })();
+  </script>
+</body>
+</html>
