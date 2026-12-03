@@ -357,12 +357,11 @@ const SITE = JSON.parse(document.getElementById('site-data').textContent);
   }
 
   /* ---------------- the subscription quiz ----------------
-     This is the real thing: reference/subscription-quiz-FINAL-2026-08-18.html
-     (the final build that was sitting in Downloads as index_10.html), copied to
-     concept/quiz.html by the build and framed inside quiz.exe. Framing it
-     rather than re-typing its questions keeps one source of truth — when the
-     quiz is updated, drop the new file in reference/ and rebuild.
-     Opens from "shop dumbphone 2" and from the spec-panel link. */
+     The page at dumb.co/quiz (src/pages/quiz.astro, built to quiz.html): the
+     /mobile quiz, ending at the dumb.co checkout instead of the Gigs portal.
+     Framed inside quiz.exe rather than re-typed, so there's one source of
+     truth; its exits navigate the whole tab, since Stripe won't load in a
+     frame. Opens from the quiz button at the bottom of the plans drawer. */
   function openQuiz(){
     setExeTitle('quiz');
     const host = document.getElementById('wm-section');
