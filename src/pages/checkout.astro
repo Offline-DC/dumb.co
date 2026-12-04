@@ -6,8 +6,8 @@
  * Stripe still takes the card, in its own iframes (Payment Element, Shipping
  * Address Element), and fulfilment still hangs off checkout.session.completed
  * in offline-payments. Everything else on the page is ours: plan picker,
- * cases, email, promo code, "how did u hear about us?", the billing
- * confirmation, order summary and Pay button.
+ * cases, email, newsletter opt-in, promo code, "how did u hear about us?",
+ * the billing confirmation, order summary and Pay button.
  *
  * Talks to offline-payments (routes/checkout.js there), which holds the
  * Stripe secret key:
@@ -144,6 +144,8 @@ const SUPPORT_EMAIL = "support@dumb.co";
 
     .stripe-slot{margin-top:14px; min-height:40px;} /* grows with the Element */
 
+    .optin{display:flex; gap:10px; align-items:flex-start; margin-top:12px; font-size:15px; line-height:22px; color:var(--text-weak); cursor:pointer;}
+    .optin input{margin:4px 0 0; accent-color:var(--brand); flex:none;}
     .ack{display:flex; gap:12px; align-items:flex-start; margin-top:14px; padding:16px 18px; background:var(--muted-bg); border-radius:var(--radius); cursor:pointer;}
     .ack input{margin:5px 0 0; accent-color:var(--brand); flex:none;}
     .ack-text{font-size:15px; line-height:22px;}
@@ -269,6 +271,12 @@ const SUPPORT_EMAIL = "support@dumb.co";
             <input class="input" type="email" name="email" autocomplete="email" required />
           </label>
           <p class="msg" data-email-msg></p>
+          <!-- Unticked by default (consent). Saved on the order as metadata.newsletter;
+               offline-payments adds the contact to Brevo once that's connected. -->
+          <label class="optin">
+            <input type="checkbox" name="newsletter" />
+            <span>send me the dumb newsletter. unsubscribe anytime.</span>
+          </label>
         </div>
 
         <div class="section">
@@ -535,6 +543,7 @@ const SUPPORT_EMAIL = "support@dumb.co";
                 plan: plan.value,
                 referral: form.elements.referral.value,
                 confirmed_billing: true,
+                newsletter: form.elements.newsletter.checked,
               }),
             }),
           );
