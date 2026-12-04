@@ -26,7 +26,7 @@ import faqJson from "../../content/faq.json";
 type Obj = Record<string, unknown>;
 
 const DEFAULTS: Record<string, string> = {
-  "shop.checkout_url": "https://buy.stripe.com/00w3cocK48f87HBakE8N20D",
+  "shop.checkout_url": "https://buy.stripe.com/7sY9AM7pK6706DxgJ28N21d",
   "shop.buy_button": "buy dumbphone 2",
   "shop.product_name": "dumbphone 2",
   "settings.support_email": "support@dumb.co",

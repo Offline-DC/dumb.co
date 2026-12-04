@@ -286,7 +286,7 @@ const SUPPORT_EMAIL = "support@dumb.co";
         <div class="section">
           <label class="ack">
             <input type="checkbox" name="ack" required />
-            <span class="ack-text">today u only pay for the phone{/* + cases */}, shipping and tax. <strong>ur first plan payment is due 8 days after ur phone ships</strong>, even if u haven't activated it yet. after that it's billed monthly.</span>
+            <span class="ack-text">today u only pay for what's in ur order: the phone, any cases, shipping and tax. <strong>ur first plan payment is due 8 days after ur phone ships</strong>, even if u haven't activated it yet. after that it's billed monthly.</span>
           </label>
           <p class="msg" data-ack-msg></p>
         </div>
@@ -407,9 +407,10 @@ const SUPPORT_EMAIL = "support@dumb.co";
         );
         $("[data-subtotal]").textContent = money(t.subtotal) || "–";
         $("[data-shipping]").textContent = money(t.shippingRate) || "–";
-        const tax = minor(t.taxExclusive);
-        $("[data-tax]").textContent = s.tax && s.tax.status === "ready" ? money(t.taxExclusive) : tax ? money(t.taxExclusive) : "calculated from ur address";
-        const discount = minor(t.discount);
+        // Tax only means something once Stripe has an address to work from.
+        const taxText = money(t.taxExclusive);
+        $("[data-tax]").textContent = s.shippingAddress && taxText ? taxText : "calculated from ur address";
+        const discount = (s.discountAmounts || []).length > 0 || (minor(t.discount) || 0) > 0;
         $("[data-discount-row]").hidden = !discount;
         if (discount) {
           $("[data-discount]").textContent = `−${money(t.discount)}`;
