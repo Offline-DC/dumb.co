@@ -32,10 +32,13 @@
  * ?plan=dumb|dumber|dumbest preselects the plan (the /quiz result can pass it).
  *
  * Keys and URLs: VITE_STRIPE_PUBLISHABLE_KEY and VITE_PAYMENT_API_URL from
- * .env (the live publishable key and production offline-payments). To test
- * against the sandbox, override both when starting the dev server:
- *   VITE_STRIPE_PUBLISHABLE_KEY=pk_test_… VITE_PAYMENT_API_URL=https://<offline-payments-sandbox> npx astro dev
- * (the sandbox needs http://localhost:4321 in EXTRA_CORS_ORIGINS).
+ * .env (the live publishable key and production offline-payments). For the
+ * dev server, put the sandbox's in .env.development.local (git-ignored; Vite
+ * reads it over .env in dev only):
+ *   VITE_STRIPE_PUBLISHABLE_KEY=pk_test_…
+ *   VITE_PAYMENT_API_URL=https://<offline-payments-sandbox>
+ * (the sandbox needs http://localhost:4321 in EXTRA_CORS_ORIGINS). The dev
+ * server refuses to run this page on a live key.
  *
  * Not in the sitemap, noindex, no analytics (the page handles payment).
  */
@@ -47,6 +50,8 @@ const fontFaces = fontsCss.replace(/\/\*[\s\S]*?\*\//g, "").replace(/url\("fonts
 
 const PUBLISHABLE_KEY = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || "";
 const API_URL = (import.meta.env.VITE_PAYMENT_API_URL || "https://offline-payments-cf16686ef076.herokuapp.com").replace(/\/$/, "");
+/* npx astro dev on the live key would only hit production's CORS wall (and must never take real cards). */
+const DEV_ON_LIVE = import.meta.env.DEV && PUBLISHABLE_KEY.startsWith("pk_live_");
 
 /* Same prices and one-liners as the /quiz result (src/pages/quiz.astro PLAN_DATA). */
 const PLANS = [
@@ -297,7 +302,7 @@ const SUPPORT_EMAIL = "support@dumb.co";
     </form>
   </main>
 
-  <script is:inline define:vars={{ PUBLISHABLE_KEY, API_URL, base }}>
+  <script is:inline define:vars={{ PUBLISHABLE_KEY, API_URL, base, DEV_ON_LIVE }}>
   (() => {
     const $ = (sel) => document.querySelector(sel);
     const screens = document.querySelectorAll("[data-screen]");
@@ -327,6 +332,7 @@ const SUPPORT_EMAIL = "support@dumb.co";
 
     const params = new URLSearchParams(location.search);
     const returnedId = params.get("session_id");
+    if (DEV_ON_LIVE) return fail("dev server is on the LIVE Stripe key. put the sandbox values in .env.development.local and restart npx astro dev.");
     if (returnedId) return showResult(returnedId);
     if (!PUBLISHABLE_KEY || typeof Stripe !== "function") return fail("checkout couldn't load. try again in a minute.");
     startCheckout();

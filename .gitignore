@@ -3,3 +3,6 @@ node_modules
 # Astro
 .astro/
 dist/
+
+# local-only env overrides (e.g. .env.development.local with the sandbox checkout values)
+*.local
