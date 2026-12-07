@@ -428,8 +428,8 @@ import { TRANSFER_HEADLINE, TRANSFER_BODY_HTML } from "../site/quiz/quizCopy.js"
     DUMBEST: 'https://dumb-co.gigs.com/',
   };
 
-  // 11-feature checklist, lifted from Milk's plan-card screenshots.
-  const FEATURES = ['spotify','apple music','podcasts','fwd calls','sync txts/contacts','unlimited calls/sms','hotspot','uber','signal','whatsapp','microsoft 2fa'];
+  // Feature checklist, from Milk's plan-card screenshots (hotspot removed and "microsoft 2fa" renamed "2 factor authentication", Eaint Dec 7).
+  const FEATURES = ['spotify','apple music','podcasts','fwd calls','sync txts/contacts','unlimited calls/sms','rideshare','signal','whatsapp','2 factor authentication'];
 
   // numberBody is small trusted HTML (not user input) so the bold /
   // paragraph-break formatting Milk asked for can be embedded directly.
@@ -447,7 +447,7 @@ import { TRANSFER_HEADLINE, TRANSFER_BODY_HTML } from "../site/quiz/quizCopy.js"
         "forward calls from your smartphone",
         "sync contacts from your smartphone",
       ],
-      included: {'spotify':1,'apple music':1,'podcasts':1,'fwd calls':1,'sync txts/contacts':1,'unlimited calls/sms':1,'hotspot':1,'uber':1,'signal':1,'whatsapp':1,'microsoft 2fa':1},
+      included: {'spotify':1,'apple music':1,'podcasts':1,'fwd calls':1,'sync txts/contacts':1,'unlimited calls/sms':1,'rideshare':1,'signal':1,'whatsapp':1,'2 factor authentication':1},
       numberHeadline: "get a new number",
       numberBody: SMARTPHONE_NUMBER_BODY,
     },
@@ -460,7 +460,7 @@ import { TRANSFER_HEADLINE, TRANSFER_BODY_HTML } from "../site/quiz/quizCopy.js"
         "forward calls from your smartphone",
         "sync contacts from your smartphone",
       ],
-      included: {'spotify':0,'apple music':0,'podcasts':0,'fwd calls':1,'sync txts/contacts':1,'unlimited calls/sms':1,'hotspot':1,'uber':1,'signal':1,'whatsapp':1,'microsoft 2fa':1},
+      included: {'spotify':0,'apple music':0,'podcasts':0,'fwd calls':1,'sync txts/contacts':1,'unlimited calls/sms':1,'rideshare':1,'signal':1,'whatsapp':1,'2 factor authentication':1},
       numberHeadline: "get a new number",
       numberBody: SMARTPHONE_NUMBER_BODY,
     },
@@ -470,7 +470,7 @@ import { TRANSFER_HEADLINE, TRANSFER_BODY_HTML } from "../site/quiz/quizCopy.js"
       illust: 'DUMBEST_ILLUST',
       illustSmall: true,
       does: [], // no smartphone in the picture -- nothing to sync
-      included: {'spotify':0,'apple music':0,'podcasts':0,'fwd calls':0,'sync txts/contacts':0,'unlimited calls/sms':1,'hotspot':1,'uber':1,'signal':1,'whatsapp':1,'microsoft 2fa':1},
+      included: {'spotify':0,'apple music':0,'podcasts':0,'fwd calls':0,'sync txts/contacts':0,'unlimited calls/sms':1,'rideshare':1,'signal':0,'whatsapp':0,'2 factor authentication':1}, // no signal / whatsapp on dumbest (Eaint, Dec 7: matches the checkout's plan table)
       numberHeadline: window.QUIZ_COPY.transferHeadline,
       numberBody: window.QUIZ_COPY.transferBodyHtml,
     },
