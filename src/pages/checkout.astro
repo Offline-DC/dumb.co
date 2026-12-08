@@ -196,6 +196,7 @@ const PHONE_IMG = img.phone;
 
     .logo{display:block; width:187px; height:40px;}
     .logo img{display:block; width:100%; height:100%; object-fit:contain;}
+    .logo-top{display:none;}
 
     /* Summary */
     .pay-to{font-weight:500; font-size:16px; line-height:20.8px; color:var(--ink-65);}
@@ -383,6 +384,15 @@ const PHONE_IMG = img.phone;
       .left,.right{max-width:none; justify-content:center; padding:32px 20px;}
       .left .col{gap:24px; padding-bottom:0;}
       .right .col{padding-top:0;}
+      /* After paying, "thanks for ur order" (or processing / didn't go
+         through) comes first, then the order summary. */
+      .body[data-view="paid"] .right, .body[data-view="processing"] .right, .body[data-view="unpaid"] .right{order:-1;}
+      .body[data-view="paid"] .right .col, .body[data-view="processing"] .right .col, .body[data-view="unpaid"] .right .col{padding-top:32px;}
+      .body[data-view="paid"] .logo-top, .body[data-view="processing"] .logo-top, .body[data-view="unpaid"] .logo-top{display:block; margin-bottom:24px;}
+      /* Same 24px under the logo as under the button, and under the footer. */
+      .body[data-view="paid"] .right .screen, .body[data-view="processing"] .right .screen, .body[data-view="unpaid"] .right .screen{padding-top:0;}
+      .body[data-view="paid"] .right, .body[data-view="processing"] .right, .body[data-view="unpaid"] .right{padding-bottom:24px;}
+      .body[data-view="paid"] .left .logo, .body[data-view="processing"] .left .logo, .body[data-view="unpaid"] .left .logo{display:none;}
     }
 
     /* Phones: iOS Safari zooms in on focus when input text is under 16px, and
@@ -472,6 +482,8 @@ const PHONE_IMG = img.phone;
     <!-- Form (paper) -->
     <main class="right">
       <div class="col">
+        <!-- Phones, after paying: the result comes first, so the logo moves up with it. -->
+        <a class="logo logo-top" href={base} target="_blank" rel="noopener" aria-label="dumb.co home (opens in a new tab)"><img src={img.logo} alt="dumb.co" width="187" height="40" /></a>
         <section class="screen" data-screen="loading" aria-live="polite"><h2>one sec…</h2></section>
 
         <section class="screen" data-screen="error" hidden>
@@ -591,7 +603,10 @@ const PHONE_IMG = img.phone;
   (() => {
     const $ = (sel) => document.querySelector(sel);
     const screens = document.querySelectorAll("[data-screen]");
-    const show = (name) => screens.forEach((s) => { s.hidden = s.dataset.screen !== name; });
+    const show = (name) => {
+      screens.forEach((s) => { s.hidden = s.dataset.screen !== name; });
+      $(".body").dataset.view = name; // lets CSS reorder the columns for result screens
+    };
     const fail = (detail) => {
       if (detail) $("[data-error-detail]").textContent = detail;
       show("error");
@@ -719,6 +734,41 @@ const PHONE_IMG = img.phone;
       const radio = form.querySelector(`input[name=plan][value="${CSS.escape(wanted)}"]`);
       if (radio) radio.checked = true;
 
+      // Tab / Shift+Tab step through the three plans one at a time (browsers
+      // otherwise jump out of a radio group after one stop). The arrow keys
+      // still change the plan as usual; Space picks the focused one. Tab past
+      // the last plan (or Shift+Tab before the first) leaves as normal.
+      const planRadios = [...form.querySelectorAll("input[name=plan]")];
+      form.addEventListener("keydown", (e) => {
+        // Enter picks the focused plan (like Space), and never submits the
+        // form (which would run Pay's checks from the plan list).
+        if (e.key === "Enter" && planRadios.includes(e.target)) {
+          e.preventDefault();
+          if (!e.target.checked) {
+            e.target.checked = true;
+            e.target.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+          return;
+        }
+        if (e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey) return;
+        const i = planRadios.indexOf(e.target);
+        if (i < 0) return;
+        const next = planRadios[i + (e.shiftKey ? -1 : 1)];
+        if (!next) return;
+        e.preventDefault();
+        next.focus();
+      });
+      // Tabbing INTO the group lands on the chosen plan by default (dumber,
+      // from the quiz), skipping the ones before it. Start at the first plan
+      // going forward, the last going back.
+      let tabDir = 0;
+      document.addEventListener("keydown", (e) => { if (e.key === "Tab") { tabDir = e.shiftKey ? -1 : 1; setTimeout(() => (tabDir = 0)); } }, true);
+      form.addEventListener("focusin", (e) => {
+        if (!tabDir || !planRadios.includes(e.target) || planRadios.includes(e.relatedTarget)) return;
+        const start = tabDir > 0 ? planRadios[0] : planRadios[planRadios.length - 1];
+        if (e.target !== start) start.focus();
+      });
+
       let sessionId = null;
       const clientSecret = api("/checkout/session", { method: "POST", body: "{}" }).then((d) => {
         sessionId = String(d.clientSecret).split("_secret_")[0];
@@ -760,7 +810,8 @@ const PHONE_IMG = img.phone;
       const init = (stripe.initCheckoutElementsSdk || stripe.initCheckout).bind(stripe);
       const checkout = init({ clientSecret, elementsOptions: { appearance } });
 
-      checkout.createShippingAddressElement({ fields: { phone: "always" } }).mount("#shipping-element");
+      const shippingEl = checkout.createShippingAddressElement({ fields: { phone: "always" } });
+      shippingEl.mount("#shipping-element");
       // Our own terms line sits above Pay (the mockup), so the Element doesn't repeat it.
       checkout.createPaymentElement({
         terms: { card: "never" },
@@ -899,6 +950,48 @@ const PHONE_IMG = img.phone;
       render(actions.getSession());
       show("form");
 
+      // ---- One update at a time. Stripe recalculates tax (and the totals) on
+      // every session update -- new address, cases, promo code -- but two
+      // updates at once can be refused, and a refused one would leave the tax
+      // from before. So address, case and promo updates queue up behind each
+      // other, and Pay waits for the queue.
+      let stripeQueue = Promise.resolve();
+      const inQueue = (fn) => {
+        const p = stripeQueue.then(fn, fn);
+        stripeQueue = p.then(() => {}, () => {});
+        return p;
+      };
+
+      // ---- Tax as soon as the address is in. The Shipping Address Element only
+      // hands its address to the session on confirm, so until Pay the summary
+      // would say "Enter address to calculate". Stripe's hosted page updates as
+      // soon as the address is filled in; do the same. The phone stays with the
+      // Element (it submits that itself on confirm), so it isn't needed here.
+      let sentAddress = "";
+      let addressTimer = 0;
+      shippingEl.on("change", (e) => {
+        const v = (e && e.value) || {};
+        const a = v.address || {};
+        const ready = a.country && a.line1 && a.city && a.state && a.postal_code;
+        if (!ready) return;
+        const next = { name: v.name || "", address: { line1: a.line1, line2: a.line2 || "", city: a.city, state: a.state, postal_code: a.postal_code, country: a.country } };
+        const key = JSON.stringify(next);
+        if (key === sentAddress) return;
+        clearTimeout(addressTimer);
+        addressTimer = setTimeout(async () => {
+          if (busy) return; // Pay is running; confirm sends the address itself.
+          // Every change to a complete address is sent, so the tax follows
+          // the latest one. One retry if Stripe refuses; after that the next
+          // change, or confirm, sends it again.
+          for (let attempt = 0; attempt < 2; attempt++) {
+            try {
+              const r = await inQueue(() => actions.updateShippingAddress(next));
+              if (r && r.type !== "error") { sentAddress = key; break; }
+            } catch { /* retry below */ }
+          }
+        }, 400);
+      });
+
       // ---- Cases: offline-payments sets the line items (prices from its env, never from here).
       let caseUpdate = Promise.resolve();
       function setCase(colour, on) {
@@ -907,8 +1000,8 @@ const PHONE_IMG = img.phone;
         $("[data-case-msg]").textContent = "";
         caseBusy = true;
         render(session);
-        caseUpdate = actions
-          .runServerUpdate(() => api("/checkout/session/cases", { method: "POST", body: JSON.stringify({ session_id: sessionId, cases: [...next] }) }))
+        caseUpdate = inQueue(() => actions
+          .runServerUpdate(() => api("/checkout/session/cases", { method: "POST", body: JSON.stringify({ session_id: sessionId, cases: [...next] }) })))
           .then((r) => { if (r && r.type === "error") throw new Error(); })
           .catch(() => { $("[data-case-msg]").textContent = "couldn't update ur order. try again."; })
           .finally(() => { caseBusy = false; render(actions.getSession()); });
@@ -1005,7 +1098,7 @@ const PHONE_IMG = img.phone;
         promoApply.disabled = true;
         setPromoBusy(true);
         let r;
-        try { r = await actions.applyPromotionCode(code); }
+        try { r = await inQueue(() => actions.applyPromotionCode(code)); }
         catch { r = { type: "error", error: { message: "couldn't check that code. try again." } }; }
         setPromoBusy(false);
         if (r.type === "error") { $("[data-promo-msg]").textContent = r.error.message; promoApply.disabled = false; promoInput.focus(); }
@@ -1018,7 +1111,7 @@ const PHONE_IMG = img.phone;
         if (b.disabled) return;
         b.disabled = true;
         b.style.opacity = ".5";
-        try { await actions.removePromotionCode(); } finally { b.disabled = false; b.style.opacity = ""; }
+        try { await inQueue(() => actions.removePromotionCode()); } finally { b.disabled = false; b.style.opacity = ""; }
       });
 
       // ---- Contact details
@@ -1074,6 +1167,7 @@ const PHONE_IMG = img.phone;
         setPayState();
         try {
           await caseUpdate;
+          await stripeQueue;
           const er = await actions.updateEmail(email.value.trim());
           if (er.type === "error") throw Object.assign(new Error(er.error.message), { shown: true });
 
