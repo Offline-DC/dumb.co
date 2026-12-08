@@ -49,9 +49,9 @@
  * dev server, put the sandbox's in .env.development.local (git-ignored; Vite
  * reads it over .env in dev only):
  *   VITE_STRIPE_PUBLISHABLE_KEY=pk_test_…
- *   VITE_PAYMENT_API_URL=https://<offline-payments-sandbox>
- * (the sandbox needs http://localhost:4321 in EXTRA_CORS_ORIGINS). The dev
- * server refuses to run this page on a live key.
+ *   VITE_PAYMENT_API_URL=<sandbox API URL>
+ * or pass both on the command line before npx astro dev. The dev server
+ * refuses to run this page on a live key.
  *
  * Not in the sitemap, noindex, no analytics (the page handles payment).
  */
