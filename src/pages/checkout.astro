@@ -123,12 +123,15 @@ const CASE_PRICE_LABEL = "$10.00";
 const CASE_BLURB =
   "our flips are SEALED! this bad boy makes for a secure way to keep ur dumbphone 2 safe and sound while you explore the world offline. hardshell case available in yellow, pink, and black with signature duck branding. compatible with the dumbphone 2.";
 const CASES = [
-  { colour: "yellow", name: "dumbphone 2 case - eggshell yellow", image: img.caseYellow, swatch: "" },
-  /* Launch (Dec 8): only yellow, as on the live Payment Link. To offer another
-     colour: make sure its Stripe product is active (black's is inactive), add
-     <colour>:price_… to CHECKOUT_CASE_PRICES on offline-payments, and
-     uncomment its line. Live prices: pink price_1UJHy36YQdMFHNu4MmBZmNmf,
+  /* Launch (Dec 8): NO cases. Ops archived the case products in Stripe while
+     the 3PL confirms stock, and Stripe refuses to add an archived product.
+     With no line here, the "Add to your order" section doesn't show.
+     To offer a case again: make sure its Stripe product is active (Product
+     catalog → Unarchive), check its colour:price_… is in CHECKOUT_CASE_PRICES
+     on offline-payments, and uncomment its line. Live prices: yellow
+     price_1UJHxT6YQdMFHNu4lpzOIG9N, pink price_1UJHy36YQdMFHNu4MmBZmNmf,
      black price_1UJHyS6YQdMFHNu4gQn3ghJR. */
+  // { colour: "yellow", name: "dumbphone 2 case - eggshell yellow", image: img.caseYellow, swatch: "" },
   // { colour: "pink", name: "dumbphone 2 case - pink", image: img.casePink, swatch: "" },
   // { colour: "black", name: "dumbphone 2 case - black", image: img.caseBlack, swatch: "" },
 ];
