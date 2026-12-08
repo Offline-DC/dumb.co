@@ -6,7 +6,7 @@
     "go out"
   ],
   "buy_button": "buy dumbphone 2",
-  "checkout_url": "https://buy.stripe.com/7sY9AM7pK6706DxgJ28N21d",
+  "checkout_url": "https://dumb.co/checkout",
   "price": "$20",
   "plan_line": "all phones come with a [plan](plans) starting at $15.99/mo + tax",
   "highlights": [
