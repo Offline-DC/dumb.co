@@ -305,6 +305,11 @@ const PHONE_IMG = img.phone;
 
     .text-input{display:block; width:100%; padding:10px 12px; border:0; border-radius:6px; background:var(--white); box-shadow:var(--field-shadow); font:inherit; font-size:14px; color:var(--ink); outline:none;}
     .text-input:focus{box-shadow:var(--focus-ring);}
+    .ship-label{display:block; margin-bottom:6px; font-size:13px; font-weight:500; color:var(--ink-70);}
+    .ship-box{display:flex; align-items:flex-start; gap:12px; padding:10px 12px; border-radius:6px; background:var(--white); box-shadow:var(--field-shadow); font-size:14px; line-height:20px;}
+    .ship-lines{flex:1; min-width:0; overflow-wrap:anywhere;}
+    .ship-edit{flex:none; border:0; background:none; padding:0; font:inherit; font-size:13px; color:var(--ink); text-decoration:underline; cursor:pointer;}
+    .ship-edit:disabled{opacity:.5; cursor:default;}
 
     /* Stripe-style checkbox */
     .check{display:flex; align-items:flex-start; gap:8px; cursor:pointer;}
@@ -577,6 +582,15 @@ const PHONE_IMG = img.phone;
           <!-- No label of ours: in "condensed" mode Stripe's address form brings its own. -->
           <div class="group">
             <div class="stripe-slot" id="shipping-element"></div>
+            <!-- Shown in the form's place from Pay on: Stripe requires the
+                 address form gone before it charges (server-only shipping). -->
+            <div class="ship-summary" data-ship-summary hidden>
+              <span class="ship-label">Shipping information</span>
+              <div class="ship-box">
+                <div class="ship-lines" data-ship-lines></div>
+                <button type="button" class="ship-edit" data-ship-edit>edit</button>
+              </div>
+            </div>
           </div>
 
           <h2 class="pay-title">payment method</h2>
@@ -592,8 +606,8 @@ const PHONE_IMG = img.phone;
         <footer class="foot">
           <a class="powered" href="https://stripe.com" target="_blank" rel="noopener">Powered by <img src={stripeWordmark} alt="stripe" width="33" height="16" /></a>
           <span class="sep" aria-hidden="true"></span>
-          <a href={`${base}terms.html`} target="_blank" rel="noopener">Terms</a>
-          <a href={`${base}privacy.html`} target="_blank" rel="noopener">Privacy</a>
+          <a href="https://stripe.com/legal/consumer" target="_blank" rel="noopener">Terms</a>
+          <a href="https://stripe.com/privacy" target="_blank" rel="noopener">Privacy</a>
         </footer>
       </div>
     </main>
@@ -770,7 +784,7 @@ const PHONE_IMG = img.phone;
       });
 
       let sessionId = null;
-      const clientSecret = api("/checkout/session", { method: "POST", body: "{}" }).then((d) => {
+      const clientSecret = api("/checkout/session", { method: "POST", body: JSON.stringify({ shipping: "server" }) }).then((d) => {
         sessionId = String(d.clientSecret).split("_secret_")[0];
         return d.clientSecret;
       });
@@ -808,8 +822,8 @@ const PHONE_IMG = img.phone;
         },
       };
       const init = (stripe.initCheckoutElementsSdk || stripe.initCheckout).bind(stripe);
-      const checkout = init({ clientSecret, elementsOptions: { appearance } });
-
+      const checkout = init({ clientSecret, elementsOptions: { appearance, syncAddressCheckbox: "none" } });
+      
       const shippingEl = checkout.createShippingAddressElement({ fields: { phone: "always" } });
       shippingEl.mount("#shipping-element");
       // Our own terms line sits above Pay (the mockup), so the Element doesn't repeat it.
@@ -965,31 +979,75 @@ const PHONE_IMG = img.phone;
       // ---- Tax as soon as the address is in. The Shipping Address Element only
       // hands its address to the session on confirm, so until Pay the summary
       // would say "Enter address to calculate". Stripe's hosted page updates as
-      // soon as the address is filled in; do the same. The phone stays with the
-      // Element (it submits that itself on confirm), so it isn't needed here.
+      // soon as the address is filled in; do the same, through offline-payments
+      // (POST /checkout/session/address): Stripe.js's own updateShippingAddress()
+      // can't be used while the Element is mounted -- confirm() then refuses to
+      // charge. Sessions are created with update_shipping_details=server_only,
+      // so ONLY this sends the address; the Element still submits the phone.
       let sentAddress = "";
       let addressTimer = 0;
-      shippingEl.on("change", (e) => {
-        const v = (e && e.value) || {};
+      // The Element's value → what offline-payments takes, or null if incomplete.
+      const addressOf = (v) => {
+        v = v || {};
         const a = v.address || {};
-        const ready = a.country && a.line1 && a.city && a.state && a.postal_code;
-        if (!ready) return;
-        const next = { name: v.name || "", address: { line1: a.line1, line2: a.line2 || "", city: a.city, state: a.state, postal_code: a.postal_code, country: a.country } };
+        if (!(v.name && a.country && a.line1 && a.city && a.state && a.postal_code)) return null;
+        return { name: v.name, address: { line1: a.line1, line2: a.line2 || "", city: a.city, state: a.state, postal_code: a.postal_code, country: a.country } };
+      };
+      // Put an address on the session (one retry). True once it's there.
+      async function pushAddress(next) {
         const key = JSON.stringify(next);
-        if (key === sentAddress) return;
+        if (key === sentAddress) return true;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const r = await inQueue(() =>
+              actions.runServerUpdate(() =>
+                api("/checkout/session/address", { method: "POST", body: JSON.stringify({ session_id: sessionId, ...next }) }),
+              ),
+            );
+            if (r && r.type !== "error") { sentAddress = key; return true; }
+          } catch { /* retry */ }
+        }
+        return false;
+      }
+      // Every change to a complete address is sent (after a short pause), so
+      // the tax follows the latest one.
+      shippingEl.on("change", (e) => {
+        const next = addressOf(e && e.value);
+        if (!next || JSON.stringify(next) === sentAddress) return;
         clearTimeout(addressTimer);
-        addressTimer = setTimeout(async () => {
-          if (busy) return; // Pay is running; confirm sends the address itself.
-          // Every change to a complete address is sent, so the tax follows
-          // the latest one. One retry if Stripe refuses; after that the next
-          // change, or confirm, sends it again.
-          for (let attempt = 0; attempt < 2; attempt++) {
-            try {
-              const r = await inQueue(() => actions.updateShippingAddress(next));
-              if (r && r.type !== "error") { sentAddress = key; break; }
-            } catch { /* retry below */ }
-          }
-        }, 400);
+        addressTimer = setTimeout(() => { if (!busy) pushAddress(next); }, 400);
+      });
+      // Pay. With server-only shipping, Stripe.js neither sends the address on
+      // confirm nor lets confirm() run while the address form is mounted. So
+      // Pay: (1) makes sure the latest complete address is on the session,
+      // (2) swaps the form for a summary (with "edit"), (3) confirms, passing
+      // the phone from the form. A declined card leaves the summary up; Pay
+      // again goes straight to confirm.
+      let shipLocked = null; // { phone } once the form is swapped out
+      async function addressForPay() {
+        if (shipLocked) return { ok: true };
+        clearTimeout(addressTimer);
+        const r = await shippingEl.getValue();
+        const next = r && r.complete ? addressOf(r.value) : null;
+        if (!next) return { ok: false, message: "add ur shipping address and phone number." };
+        if (!(await pushAddress(next))) return { ok: false, message: "couldn't save ur shipping address. try again." };
+        return { ok: true, next, phone: (r.value && r.value.phone) || "" };
+      }
+      function lockShipping(next, phone) {
+        const a = next.address;
+        const lines = [next.name, a.line1, a.line2, `${a.city}, ${a.state} ${a.postal_code}`, phone].filter(Boolean);
+        $("[data-ship-lines]").replaceChildren(...lines.flatMap((t, i) => (i ? [document.createElement("br"), t] : [t])));
+        shippingEl.unmount();
+        $("#shipping-element").hidden = true;
+        $("[data-ship-summary]").hidden = false;
+        shipLocked = { phone };
+      }
+      $("[data-ship-edit]").addEventListener("click", () => {
+        if (busy || !shipLocked) return;
+        shipLocked = null;
+        $("[data-ship-summary]").hidden = true;
+        $("#shipping-element").hidden = false;
+        shippingEl.mount("#shipping-element");
       });
 
       // ---- Cases: offline-payments sets the line items (prices from its env, never from here).
@@ -1167,6 +1225,11 @@ const PHONE_IMG = img.phone;
         setPayState();
         try {
           await caseUpdate;
+          const ship = await addressForPay();
+          if (!ship.ok) {
+            $("#shipping-element").scrollIntoView({ block: "center", behavior: "smooth" });
+            throw Object.assign(new Error(ship.message), { shown: true });
+          }
           await stripeQueue;
           const er = await actions.updateEmail(email.value.trim());
           if (er.type === "error") throw Object.assign(new Error(er.error.message), { shown: true });
@@ -1185,14 +1248,18 @@ const PHONE_IMG = img.phone;
               }),
             }),
           );
-          if (ur && ur.type === "error") throw new Error();
+          if (ur && ur.type === "error") throw new Error("details update: " + ((ur.error && ur.error.message) || "error"));
 
           // Redirects to /checkout?session_id=… on success.
-          const r = await actions.confirm();
+          if (ship.next) lockShipping(ship.next, ship.phone);
+          $("[data-ship-edit]").disabled = true;
+          const r = await actions.confirm(shipLocked.phone ? { phoneNumber: shipLocked.phone } : {});
           if (r.type === "error") throw Object.assign(new Error(r.error.message), { shown: true });
         } catch (err) {
+          console.error("[checkout] pay failed:", err);
           $("[data-pay-msg]").textContent =
             err && err.shown && err.message ? err.message : "something went wrong, ur card hasn't been charged. try again.";
+          $("[data-ship-edit]").disabled = false;
           busy = false;
           setPayState();
         }
