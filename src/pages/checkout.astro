@@ -20,6 +20,12 @@
  * Stripe secret key:
  *   POST /checkout/session           → { clientSecret }    on load
  *   POST /checkout/session/cases     { session_id, cases }  "+ add" / "remove"
+ *   POST /checkout/session/promo     { session_id, code } | { session_id, remove_plan }
+ *        One promo field: offline-payments says whether a code is for the
+ *        order (applied with Stripe.js, as before), the plan (saved on the
+ *        session; twilio puts it on the plan subscription at delivery), or
+ *        both. If the endpoint can't be reached, the code goes straight to
+ *        Stripe.js as before, so order codes never depend on it.
  *   POST /checkout/session/details   { session_id, plan, referral, why,
  *                                      buyer_name, confirmed_billing, newsletter }
  *                                    just before actions.confirm()
@@ -455,6 +461,14 @@ const PHONE_IMG = img.phone;
               <span class="val muted" data-tax>Enter address to calculate</span>
             </div>
             <div class="trow total"><span>Total due</span><span class="val" data-total></span></div>
+            <!-- A plan code isn't taken off today's total: it comes off the monthly plan. -->
+            <div class="plan-promo" data-plan-promo hidden>
+              <div class="trow">
+                <span>ur plan<span class="sub" data-plan-promo-label></span></span>
+                <span class="promo-chip" data-plan-promo-chip><span data-plan-promo-code></span><button type="button" data-plan-promo-remove aria-label="remove plan code"><img src={iconX} alt="" width="16" height="16" /></button></span>
+              </div>
+              <p class="msg" data-plan-promo-msg></p>
+            </div>
           </div>
         </div>
 
@@ -721,6 +735,11 @@ const PHONE_IMG = img.phone;
       document.querySelector(".tip-btn").hidden = true;
       $("[data-total]").textContent = fmt(s.amount_total);
       document.querySelector(".trow.total span").textContent = s.status === "complete" ? "Total paid" : "Total due";
+      if (s.plan_discount) {
+        $("[data-plan-promo]").hidden = false;
+        $("[data-plan-promo-label]").textContent = s.plan_discount;
+        $("[data-plan-promo-chip]").hidden = true;
+      }
     }
 
     async function showResult(id) {
@@ -1153,13 +1172,61 @@ const PHONE_IMG = img.phone;
         promoApply.setAttribute("aria-busy", on ? "true" : "false");
         promoInput.readOnly = on;
       };
+      // ---- Plan code (comes off the monthly plan, not today's total).
+      let planPromo = null; // { code, tiers, label }
+      function renderPlanPromo() {
+        $("[data-plan-promo]").hidden = !planPromo;
+        if (!planPromo) return;
+        $("[data-plan-promo-code]").textContent = planPromo.code;
+        $("[data-plan-promo-label]").textContent = planPromo.label;
+        const chosen = form.querySelector("input[name=plan]:checked");
+        $("[data-plan-promo-msg]").textContent =
+          chosen && !planPromo.tiers.includes(chosen.value)
+            ? `this code doesn't cover the ${chosen.value} plan, so it won't be used.`
+            : "";
+      }
+      // offline-payments sorts the code: { checkout, plan, code } or { message }.
+      // null if it can't be reached (then the code goes to Stripe.js as before).
+      async function checkCode(code) {
+        let out = null;
+        try {
+          const r = await actions.runServerUpdate(() =>
+            api("/checkout/session/promo", { method: "POST", body: JSON.stringify({ session_id: sessionId, code }) }).then((b) => { out = b; }),
+          );
+          if (r && r.type === "error") return null;
+        } catch { return null; }
+        return out;
+      }
+      async function applyCode(code) {
+        const c = await checkCode(code);
+        if (!c) return actions.applyPromotionCode(code);
+        if (c.plan) { planPromo = { code: c.code, tiers: c.plan.tiers, label: c.plan.label }; renderPlanPromo(); }
+        if (c.checkout) return actions.applyPromotionCode(c.code);
+        if (c.plan) return { type: "success" };
+        return { type: "error", error: { message: c.message || "that code isn't valid." } };
+      }
+      $("[data-plan-promo-remove]").addEventListener("click", async (e) => {
+        const b = e.currentTarget;
+        if (b.disabled) return;
+        b.disabled = true;
+        b.style.opacity = ".5";
+        try {
+          const r = await inQueue(() => actions.runServerUpdate(() =>
+            api("/checkout/session/promo", { method: "POST", body: JSON.stringify({ session_id: sessionId, remove_plan: true }) })));
+          if (r && r.type === "error") throw new Error();
+          planPromo = null;
+          renderPlanPromo();
+        } catch {
+          $("[data-plan-promo-msg]").textContent = "couldn't remove that code. try again.";
+        } finally { b.disabled = false; b.style.opacity = ""; }
+      });
       async function applyPromo() {
         const code = promoInput.value.trim();
         if (!code || promoBusy) return;
         promoApply.disabled = true;
         setPromoBusy(true);
         let r;
-        try { r = await inQueue(() => actions.applyPromotionCode(code)); }
+        try { r = await inQueue(() => applyCode(code)); }
         catch { r = { type: "error", error: { message: "couldn't check that code. try again." } }; }
         setPromoBusy(false);
         if (r.type === "error") { $("[data-promo-msg]").textContent = r.error.message; promoApply.disabled = false; promoInput.focus(); }
@@ -1206,7 +1273,7 @@ const PHONE_IMG = img.phone;
           if (r.type !== "error") sentEmail = v;
         }, 400);
       });
-      form.addEventListener("change", (e) => { if (e.target.name === "plan") $("[data-plan-msg]").textContent = ""; });
+      form.addEventListener("change", (e) => { if (e.target.name === "plan") { $("[data-plan-msg]").textContent = ""; renderPlanPromo(); } });
 
       // ---- Pay
       form.addEventListener("submit", async (e) => {
