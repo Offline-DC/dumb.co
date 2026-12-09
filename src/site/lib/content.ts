@@ -32,6 +32,8 @@ const DEFAULTS: Record<string, string> = {
   "settings.support_email": "support@dumb.co",
   "settings.site_description":
     "Buy the \"world's best dumb phone\" for only $20. The dumbphone 2 syncs w/ ur smartphone --contacts, messages, Rideshare, Maps.",
+  "settings.org_description":
+    "dumb.co makes the dumbphone 2, a $20 companion phone that syncs with your smartphone for texts, calls, maps and rideshare, without the doomscroll. Founded in Washington, DC in 2025, out of Month Offline, a 30-day smartphone-free challenge.",
   "settings.share_title": "dumb.co - Dumbphone 2",
   "press.heading": "Press",
   "memories.heading": "Memories",
@@ -105,7 +107,7 @@ const pick = (d: Obj, file: string, keys: string[]) =>
 const checkout = text(shop, "checkout_url");
 
 export const COPY = {
-  site: pick(settings, "settings", ["site_description", "share_title", "share_image_alt"]),
+  site: pick(settings, "settings", ["site_description", "org_description", "share_title", "share_image_alt"]),
   /* each page's <title> and description, for Google and link previews */
   pages: Object.fromEntries(
     ["home", "shop", "about", "community", "press", "memories", "faq", "contact"].map((k) => {

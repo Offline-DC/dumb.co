@@ -509,6 +509,9 @@ content:
       - name: site_description
         label: Fallback description (for any page without its own)
         type: text
+      - name: org_description
+        label: Who dumb.co is, for search engines (Organization schema, every page)
+        type: text
       - name: share_title
         label: Title on link previews
         type: string
