@@ -1,0 +1,1072 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>checkout - dumb.co</title><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="strict-origin-when-cross-origin"><meta name="theme-color" content="#faf594"><link rel="icon" type="image/png" href="/favicon.png"><link rel="icon" type="image/x-icon" href="/favicon.ico"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><script src="https://js.stripe.com/clover/stripe.js"></script><style>
+    /* Tokens from the mockup (Figma variables). */
+    :root{
+      --sunscreen:#faf594;          /* primary/brand (sunscreen): left column */
+      --paper:#fffef5;              /* primary/background: right column */
+      --white:#ffffff;
+      --ink:#1a1a1a;                /* labels/vibrant primary */
+      --ink-90:rgba(26,26,26,.9);
+      --ink-80:rgba(26,26,26,.8);
+      --ink-70:rgba(26,26,26,.7);
+      --ink-65:rgba(26,26,26,.65);
+      --ink-60:rgba(26,26,26,.6);
+      --ink-10:rgba(26,26,26,.1);
+      --ink-05:rgba(26,26,26,.05);
+      --stroke-weak:#e8e8e7;
+      --stroke-strong:#898985;
+      --link:#5e5a03;
+      --flowers:#ff7df2;            /* light/field of flowers: Pay */
+      --check:#007021; --error:#df1b41;
+      --field-shadow:0 0 0 1px #e0e0e0, 0 2px 4px rgba(0,0,0,.07), 0 1px 1.5px rgba(0,0,0,.05);
+      --focus-ring:0 0 0 1px rgba(26,26,26,.6), 0 0 0 4px rgba(26,26,26,.12);
+      /* Stripe Checkout's own type: system stack, weights 400/500/600, no tracking. */
+      --sf:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Ubuntu, sans-serif;
+    }
+    *{box-sizing:border-box;}
+    html,body{margin:0; padding:0;}
+    body{font-family:var(--sf); font-size:14px; line-height:1.4; color:var(--ink); background:var(--paper); -webkit-font-smoothing:antialiased; -webkit-text-size-adjust:100%;}
+    h1,h2,h3,p,ul,dl,dd,fieldset{margin:0; padding:0;}
+    fieldset{border:0; min-width:0;}
+    legend{padding:0;}
+    button{font-family:inherit;}
+    [hidden]{display:none !important;}
+    a{color:inherit;}
+
+    /* Links out of the checkout (logo, shop, quiz, terms, privacy) open in a
+       new tab so a half-filled checkout isn't lost; the confirmation and
+       error screens' buttons stay in this tab. */
+    /* Two columns, as Stripe's hosted page: summary right-aligned on the
+       yellow, form left-aligned on the paper, each up to 380px. */
+    .body{display:flex; min-height:100vh; min-height:100dvh;}
+    .left{flex:1 0 0; max-width:920px; background:var(--sunscreen); display:flex; justify-content:flex-end; padding:48px 96px;}
+    .right{flex:1 0 0; background:var(--paper); display:flex; justify-content:flex-start; padding:48px 84px;}
+    .col{width:100%; max-width:380px;}
+    .left .col{display:flex; flex-direction:column; gap:32px; padding-bottom:48px;}
+    .right .col{padding-top:16px;}
+    @media (min-width:1001px){ .left .col{position:sticky; top:48px; align-self:flex-start;} }
+
+    .logo{display:block; width:187px; height:40px;}
+    .logo img{display:block; width:100%; height:100%; object-fit:contain;}
+    .logo-top{display:none;}
+
+    /* Summary */
+    .pay-to{font-weight:500; font-size:16px; line-height:20.8px; color:var(--ink-65);}
+    .amount{font-weight:600; font-size:36px; line-height:46.8px; color:var(--ink-90); padding-bottom:4px;}
+    .lines{display:flex; flex-direction:column; gap:16px; margin-top:12px;}
+    .line{display:flex; align-items:flex-start;}
+    .line-img{width:64px; padding-right:16px; flex:none;}
+    .line-img img{display:block; width:48px; height:auto; border-radius:4px;}
+    .line-img .tile{display:block; width:48px; height:48px; border-radius:4px; border:1px solid var(--ink-10);}
+    .line-main{flex:1; min-width:0;}
+    .line-head{display:flex; justify-content:space-between; gap:12px; font-weight:500; font-size:14px; line-height:17px; color:var(--ink-90);}
+    .line-desc{margin-top:4px; font-size:12px; line-height:15.6px; color:var(--ink-65);}
+    .line-qty{font-size:12px; color:var(--ink-65); margin-top:2px;}
+    .line-remove{margin-top:6px; background:none; border:0; padding:0; font-size:12px; color:var(--ink-65); text-decoration:underline; cursor:pointer;}
+    .line-remove:disabled{opacity:.5; cursor:default;}
+
+    .totals{margin-left:64px; margin-top:16px; border-top:1px solid var(--ink-10);}
+    .trow{display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding-top:16px; font-size:14px; line-height:17px; font-weight:500; color:var(--ink-90);}
+    .trow .sub{display:block; font-weight:400; font-size:12px; line-height:15.6px; color:var(--ink-65); margin-top:2px;}
+    .trow .val{white-space:nowrap; font-weight:400; color:var(--ink-90);}
+    .trow .val.muted{color:var(--ink-65); font-size:13px;}
+    .trow.total{border-top:1px solid var(--ink-10); margin-top:16px; padding-top:16px; font-size:16px;}
+    .trow.total .val{font-weight:600;}
+    .tip{position:relative; display:inline-flex; align-items:center; gap:6px;}
+    .tip-btn{background:none; border:0; padding:0; width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; cursor:help; opacity:.7;}
+    .tip-btn img{width:12px; height:12px;}
+    .tip-text{position:absolute; left:0; bottom:calc(100% + 8px); width:220px; padding:8px 10px; background:var(--ink); color:#fff; font-size:12px; line-height:16px; font-weight:400; border-radius:6px; opacity:0; pointer-events:none; transition:opacity .12s; z-index:2;}
+    .tip-btn:hover + .tip-text, .tip-btn:focus-visible + .tip-text{opacity:1;}
+
+    /* Promotion code: a pill button that turns into a field (Stripe's behaviour) */
+    .promo{padding-top:16px;}
+    .pill{display:inline-flex; align-items:center; padding:8px 12px; border:0; border-radius:12px; background:var(--ink-05); color:var(--ink); font-weight:500; font-size:14px; cursor:pointer; transition:background .12s;}
+    .pill:hover{background:var(--ink-10);}
+    .pill:focus-visible{outline:none; box-shadow:var(--focus-ring);}
+    .promo-field{display:flex; align-items:center; background:var(--white); border-radius:6px; box-shadow:var(--field-shadow);}
+    .promo-field input{flex:1; min-width:0; border:0; background:transparent; padding:10px 12px; font:inherit; font-size:14px; color:var(--ink); outline:none; border-radius:6px;}
+    .promo-field:focus-within{box-shadow:var(--focus-ring);}
+    .promo-apply{border:0; background:none; padding:0 12px; font-weight:600; font-size:14px; color:var(--ink); cursor:pointer;}
+    .promo-apply:disabled{color:var(--ink-60); cursor:default;}
+    /* While Stripe checks the code: a small spinner where "Apply" was, as on Stripe's page. */
+    .promo-apply .spin{display:none; width:16px; height:16px; border-radius:50%; border:2px solid rgba(26,26,26,.2); border-top-color:var(--ink); animation:spin .7s linear infinite;}
+    .promo-apply.busy{min-width:52px; display:inline-grid; place-content:center;}
+    .promo-apply.busy .txt{display:none;}
+    .promo-apply.busy .spin{display:block;}
+    .promo-field.busy input{color:var(--ink-60);}
+    /* Applied code, as on Stripe's page: [tag CODE x] ... -$19.99 */
+    .promo-applied-row{display:flex; justify-content:space-between; align-items:center; gap:12px; font-size:14px;}
+    .promo-applied-row .val{white-space:nowrap; color:var(--ink-90);}
+    /* Plan code row: [tag CODE x] ... "1st month of ur plan free" (may wrap, right-aligned). */
+    .promo-applied-row .plan-promo-label{white-space:normal; text-align:right;}
+    /* the chip keeps the code on one line; the description beside it wraps */
+    .promo-applied-row .promo-chip{flex:none; white-space:nowrap;}
+    .promo-tag{width:14px; height:14px; flex:none; color:var(--ink-65);}
+    .promo-code{font-weight:600; text-transform:uppercase; letter-spacing:.02em;}
+    .promo-chip{display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border-radius:6px; background:var(--ink-05); font-size:13px; font-weight:500;}
+    .promo-chip button{background:none; border:0; padding:0; width:16px; height:16px; cursor:pointer; display:inline-flex;}
+    .promo-chip button img{width:16px; height:16px;}
+
+    /* Add to your order: Stripe's cross-sell gallery. Cards side by side,
+       scroll-snapped, with arrow buttons once they don't all fit. */
+    .upsell-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;}
+    .upsell h3{font-weight:500; font-size:16px; line-height:20px; color:var(--ink-90);}
+    .gal-nav{display:flex; gap:8px;}
+    /* Arrows (Eaint, Dec 4): filled dark circle with a white arrow when it
+       can move; outlined circle with a dark arrow when it can't. */
+    .gal-btn{width:32px; height:32px; padding:0; border-radius:50%; display:grid; place-content:center; cursor:pointer;
+      background:rgba(26,26,26,.75); border:1.5px solid rgba(26,26,26,.75); color:#fff; transition:background .12s, color .12s;}
+    .gal-btn svg{display:block; width:16px; height:16px;}
+    @media (hover:hover){ .gal-btn:hover:not(:disabled){background:var(--ink);} }
+    .gal-btn:disabled{background:transparent; color:rgba(26,26,26,.75); cursor:default;}
+    .gal-btn:focus-visible{outline:none; box-shadow:var(--focus-ring);}
+    /* One case per view, swiped or stepped with the arrows. */
+    .gallery{position:relative; display:flex; align-items:flex-start; overflow-x:auto; scroll-snap-type:x mandatory; scroll-behavior:smooth; scrollbar-width:none; padding:2px; margin:-2px;}
+    .gallery::-webkit-scrollbar{display:none;}
+    /* On the yellow, as in the mockup: no fill of its own, a hairline edge. */
+    .rec{flex:0 0 100%; scroll-snap-align:start; scroll-snap-stop:always; display:flex; align-items:stretch; background:transparent; border:1px solid var(--ink-10); border-radius:6px; overflow:hidden;}
+    .rec + .rec{margin-left:4px;}
+    /* Fixed size: the photo never grows when the description is opened. */
+    .rec-img{flex:0 0 96px; width:96px; height:96px; box-sizing:border-box; display:grid; place-items:center; padding:12px 0 12px 12px; align-self:flex-start;}
+    .rec-img img{width:100%; height:100%; object-fit:contain; border-radius:4px;}
+    .rec-img .tile{width:64%; height:64%; border-radius:6px; border:1px solid var(--ink-10);}
+    .rec-body{flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; padding:12px 14px;}
+    /* Name on the left, price on the right, as on Stripe's checkout. */
+    .rec-head{display:flex; justify-content:space-between; align-items:flex-start; gap:12px;}
+    .rec-name{font-weight:500; font-size:14px; line-height:18px; color:var(--ink-90);}
+    .rec-price{flex:none; font-weight:500; font-size:14px; line-height:18px; color:var(--ink-90);}
+    .rec-add{margin-top:auto; align-self:flex-start; display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border:0; border-radius:6px; background:var(--ink-05); font-weight:500; font-size:13px; color:var(--ink); cursor:pointer; transition:background .12s;}
+    .rec-count{margin-top:8px; font-size:12px; color:var(--ink-65); text-align:center;}
+    .rec-body .rec-desc-row + .rec-add{margin-top:10px;}
+    /* Description: two lines, ⌄ to read the rest (Stripe's card). */
+    .rec-desc-row{display:flex; align-items:flex-start; gap:6px;}
+    .rec-desc{flex:1; min-width:0; margin:0; font-size:13px; line-height:17px; color:var(--ink-65); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
+    .rec.open .rec-desc{display:block; -webkit-line-clamp:unset; overflow:visible;}
+    .rec-more{flex:none; width:20px; height:20px; padding:4px; border:0; border-radius:4px; background:none; cursor:pointer; transition:transform .15s;}
+    .rec-more img{display:block; width:12px; height:12px;}
+    .rec-more:focus-visible{outline:none; box-shadow:var(--focus-ring);}
+    .rec.open .rec-more{transform:rotate(180deg);}
+    .rec-add img{width:10px; height:10px;}
+    .rec-add:hover{background:var(--ink-10);}
+    .rec-add:focus-visible{outline:none; box-shadow:var(--focus-ring);}
+    .rec-add:disabled{opacity:.5; cursor:default;}
+
+    /* Form */
+    .form-title{font-weight:500; font-size:16px; line-height:20.8px; color:var(--ink-90);}
+    .label{display:block; font-weight:500; font-size:13px; line-height:17px; color:var(--ink-70); margin-bottom:4px;}
+    .group{margin-top:24px;}
+    .stack{background:var(--white); border-radius:6px; box-shadow:var(--field-shadow); overflow:hidden;}
+    .stack-row{display:flex; align-items:center; gap:8px; padding:8px 12px; background:var(--white); cursor:text;}
+    .stack-row + .stack-row{border-top:1px solid var(--stroke-weak);}
+    .stack-row img{width:16px; height:16px; flex:none;}
+    .stack-row input{flex:1; min-width:0; border:0; outline:none; background:transparent; font:inherit; font-size:14px; color:var(--ink); padding:4px 0;}
+    .stack-row input::placeholder{color:var(--ink-60);}
+    .stack-row:focus-within{box-shadow:inset 0 0 0 1px rgba(26,26,26,.6);}
+    .stack-row[aria-invalid="true"]{box-shadow:inset 0 0 0 1px var(--error);}
+
+    .text-input{display:block; width:100%; padding:10px 12px; border:0; border-radius:6px; background:var(--white); box-shadow:var(--field-shadow); font:inherit; font-size:14px; color:var(--ink); outline:none;}
+    .text-input:focus{box-shadow:var(--focus-ring);}
+    .ship-label{display:block; margin-bottom:6px; font-size:13px; font-weight:500; color:var(--ink-70);}
+    .ship-box{display:flex; align-items:flex-start; gap:12px; padding:10px 12px; border-radius:6px; background:var(--white); box-shadow:var(--field-shadow); font-size:14px; line-height:20px;}
+    .ship-lines{flex:1; min-width:0; overflow-wrap:anywhere;}
+    .ship-edit{flex:none; border:0; background:none; padding:0; font:inherit; font-size:13px; color:var(--ink); text-decoration:underline; cursor:pointer;}
+    .ship-edit:disabled{opacity:.5; cursor:default;}
+
+    /* Stripe-style checkbox */
+    .check{display:flex; align-items:flex-start; gap:8px; cursor:pointer;}
+    .check input{appearance:none; -webkit-appearance:none; margin:1px 0 0; width:16px; height:16px; flex:none; border-radius:4px; background:var(--white); box-shadow:inset 0 0 0 1px var(--stroke-strong); cursor:pointer; display:grid; place-content:center; transition:background .12s, box-shadow .12s;}
+    .check input::after{content:""; width:9px; height:5px; border:solid #fff; border-width:0 0 2px 2px; transform:rotate(-45deg) translate(1px,-1px); opacity:0;}
+    .check input:checked{background:var(--ink); box-shadow:inset 0 0 0 1px var(--ink);}
+    .check input:checked::after{opacity:1;}
+    .check input:focus-visible{outline:none; box-shadow:inset 0 0 0 1px var(--ink), var(--focus-ring);}
+    .newsletter{margin-top:12px; padding:12px; background:var(--white); border:1px solid var(--stroke-weak); border-radius:6px; box-shadow:0 2px 4px rgba(0,0,0,.07), 0 1px 1.5px rgba(0,0,0,.05);}
+    .newsletter span{font-size:12px; line-height:15.6px; color:var(--ink-80);}
+
+    /* Plan cards: radios, Stripe-style */
+    .plans{display:flex; flex-direction:column; gap:8px;}
+    .plan{display:flex; gap:8px; align-items:flex-start; padding:12px; background:var(--white); border-radius:6px; box-shadow:var(--field-shadow); cursor:pointer; transition:box-shadow .12s;}
+    .plan:hover{box-shadow:0 0 0 1px #c8c8c8, 0 2px 4px rgba(0,0,0,.07), 0 1px 1.5px rgba(0,0,0,.05);}
+    .plan:has(input:checked){box-shadow:0 0 0 2px var(--ink), 0 2px 4px rgba(0,0,0,.07);}
+    .plan input{appearance:none; -webkit-appearance:none; margin:0; width:18px; height:18px; flex:none; border-radius:50%; background:var(--white); box-shadow:inset 0 0 0 1.5px var(--ink-60); cursor:pointer; transition:box-shadow .12s;}
+    .plan input:checked{box-shadow:inset 0 0 0 5px var(--ink);}
+    .plan input:focus-visible{outline:none; box-shadow:inset 0 0 0 1.5px var(--ink), var(--focus-ring);}
+    .plan input:checked:focus-visible{box-shadow:inset 0 0 0 5px var(--ink), var(--focus-ring);}
+    .plan-main{flex:1; min-width:0;}
+    .plan-head{display:flex; justify-content:space-between; gap:12px; font-weight:500; font-size:14px; line-height:17px; color:var(--ink-90);}
+    .plan-line{display:block; margin-top:4px; font-size:12px; line-height:15.6px; color:var(--ink-65);}
+
+    /* compare plans */
+    .compare{margin-top:24px;}
+    .compare table{width:100%; border-collapse:collapse; font-size:12px; line-height:15.6px;}
+    .compare th{font-weight:600; text-align:center; color:var(--ink-70); padding:0 4px 12px;}
+    .compare th:first-child{text-align:left; padding-left:0;}
+    .compare td{color:var(--ink-65); padding:3px 0;}
+    .compare td.mark{width:51px; text-align:center;}
+    .compare th + th, .compare td + td{border-left:1px solid var(--stroke-weak);}
+    .compare td.mark img{display:inline-block; vertical-align:middle;}
+    .compare td.mark img.ok{width:14px; height:10px;}
+    .compare td.mark img.no{width:16px; height:16px;}
+    .see-plans{margin-top:24px; font-size:12px; line-height:15.6px; color:var(--ink-65);}
+    .see-plans a{color:var(--link); text-decoration:underline; text-underline-offset:2px;}
+
+    .stripe-slot{min-height:44px;} /* grows with the Element: nothing of ours over it */
+    .pay-title{font-weight:500; font-size:16px; line-height:20.8px; color:var(--ink-90); margin:32px 0 12px;}
+
+    .note{margin-top:16px; font-size:12px; line-height:15.6px; color:var(--ink-65);}
+    .note strong{font-weight:600; color:var(--ink-80);}
+    .terms{margin-top:16px; font-size:12px; line-height:16px; color:var(--ink-65); text-align:center; padding:0 12px;}
+
+    /* Pay: Stripe's button, in field-of-flowers pink */
+    .pay{position:relative; display:flex; align-items:center; justify-content:center; width:100%; height:55px; margin-top:16px; border:1px solid rgba(26,26,26,.1); border-radius:6px; background:var(--flowers); color:#000; font-weight:500; font-size:16px; cursor:pointer; text-decoration:none; box-shadow:0 1px 1px rgba(0,0,0,.07); transition:filter .12s;}
+    @media (hover:hover){ .pay:hover:not(:disabled){filter:brightness(.95);} }
+    .pay:active:not(:disabled){filter:brightness(.9);}
+    .pay:focus-visible{outline:none; box-shadow:var(--focus-ring);}
+    .pay:disabled{cursor:default; opacity:.65;}
+    .pay .spinner{display:none; width:20px; height:20px; border-radius:50%; border:2px solid rgba(0,0,0,.25); border-top-color:#000; animation:spin .8s linear infinite;}
+    .pay.busy .label-text{display:none;}
+    .pay.busy .spinner{display:block;}
+    @keyframes spin{to{transform:rotate(360deg);}}
+
+    .msg{margin-top:8px; color:var(--error); font-size:13px; line-height:18px;}
+    .msg:empty{display:none;}
+
+    .foot{display:flex; justify-content:center; align-items:center; gap:12px; margin-top:24px; font-size:12px; color:var(--ink-65);}
+    .foot a{text-decoration:none;}
+    .foot a:hover{text-decoration:underline;}
+    .foot .powered{display:inline-flex; align-items:center; gap:2px;}
+    .foot .powered img{width:33px; height:16px;}
+    .foot .sep{width:1px; height:16px; background:var(--ink-10);}
+
+    /* Screens other than the form */
+    .screen{padding-top:40px; text-align:center;} /* confirmation, error and loading screens: centered, as on Stripe's */
+    .screen h2{font-weight:600; font-size:24px; line-height:30px; color:var(--ink-90);}
+    .screen p{margin-top:12px; font-size:14px; line-height:20px; color:var(--ink-70);}
+    .done-check{width:48px; height:48px; border-radius:50%; background:var(--check); display:grid; place-content:center; margin:0 auto 20px;}
+    .done-check::after{content:""; width:18px; height:9px; border:solid #fff; border-width:0 0 3px 3px; transform:rotate(-45deg) translate(1px,-2px);}
+
+    /* Narrow screens: Stripe stacks the summary above the form. */
+    @media (max-width:1000px){
+      .body{flex-direction:column;}
+      .left,.right{max-width:none; justify-content:center; padding:32px 20px;}
+      .left .col{gap:24px; padding-bottom:0;}
+      .right .col{padding-top:0;}
+      /* After paying, "thanks for ur order" (or processing / didn't go
+         through) comes first, then the order summary. */
+      .body[data-view="paid"] .right, .body[data-view="processing"] .right, .body[data-view="unpaid"] .right{order:-1;}
+      .body[data-view="paid"] .right .col, .body[data-view="processing"] .right .col, .body[data-view="unpaid"] .right .col{padding-top:32px;}
+      .body[data-view="paid"] .logo-top, .body[data-view="processing"] .logo-top, .body[data-view="unpaid"] .logo-top{display:block; margin-bottom:24px;}
+      /* Same 24px under the logo as under the button, and under the footer. */
+      .body[data-view="paid"] .right .screen, .body[data-view="processing"] .right .screen, .body[data-view="unpaid"] .right .screen{padding-top:0;}
+      .body[data-view="paid"] .right, .body[data-view="processing"] .right, .body[data-view="unpaid"] .right{padding-bottom:24px;}
+      .body[data-view="paid"] .left .logo, .body[data-view="processing"] .left .logo, .body[data-view="unpaid"] .left .logo{display:none;}
+    }
+
+    /* Phones: iOS Safari zooms in on focus when input text is under 16px, and
+       fingers need ~44px targets. Hit areas grow; the visible look stays. */
+    @media (max-width:600px){
+      .stack-row input, .text-input, .promo-field input{font-size:16px;}
+      .tip-btn, .rec-more{position:relative;}
+      .tip-btn::before, .rec-more::before{content:""; position:absolute; inset:-12px;}
+      .rec-add{padding:9px 14px;}
+      .foot{flex-wrap:wrap; row-gap:4px;}
+      .foot a{display:inline-block; padding:12px 4px;}
+      .see-plans{line-height:28px;}
+      .see-plans a{padding:8px 0;}
+    }
+  </style></head><body><div class="body"><!-- Summary (yellow) --><aside class="left" aria-label="order summary"><div class="col"><a class="logo" href="/" target="_blank" rel="noopener" aria-label="dumb.co home (opens in a new tab)"><img src="/_astro/logo-figma.DeHy8Z29_1V6OQa.webp" alt="dumb.co" width="187" height="40"></a><div><p class="pay-to" data-pay-to>Pay Offline DC Inc.</p><p class="amount" data-amount>&nbsp;</p><div class="lines" data-lines></div><div class="totals" data-totals hidden><div class="trow"><span>Subtotal</span><span class="val" data-subtotal></span></div><div class="promo"><button class="pill" type="button" data-promo-open>Add promotion code</button><div class="promo-field" data-promo-field hidden><input type="text" name="promo" placeholder="Add promotion code" autocomplete="off" aria-label="promotion code"><button class="promo-apply" type="button" data-promo-apply disabled><span class="txt">Apply</span><span class="spin" aria-hidden="true"></span></button></div><div data-promo-applied hidden><div class="promo-applied-row"><span class="promo-chip"><svg class="promo-tag" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5v4.2c0 .4.16.78.44 1.06l6.8 6.8a1.5 1.5 0 0 0 2.12 0l4.2-4.2a1.5 1.5 0 0 0 0-2.12l-6.8-6.8A1.5 1.5 0 0 0 7.2 1H3a1.5 1.5 0 0 0-1.5 1.5Zm3 1a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z" fill="currentColor"></path></svg><span class="promo-code" data-promo-code></span><button type="button" data-promo-remove aria-label="remove promotion code"><img src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='16'%20height='16'%20viewBox='0%200%2016%2016'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20id='close%20icon'%3e%3cpath%20id='Vector'%20d='M12.8538%2012.1463C12.9002%2012.1927%2012.9371%2012.2479%2012.9622%2012.3086C12.9873%2012.3692%2013.0003%2012.4343%2013.0003%2012.5C13.0003%2012.5657%2012.9873%2012.6308%2012.9622%2012.6914C12.9371%2012.7521%2012.9002%2012.8073%2012.8538%2012.8538C12.8073%2012.9002%2012.7521%2012.9371%2012.6914%2012.9622C12.6308%2012.9873%2012.5657%2013.0003%2012.5%2013.0003C12.4343%2013.0003%2012.3692%2012.9873%2012.3086%2012.9622C12.2479%2012.9371%2012.1927%2012.9002%2012.1463%2012.8538L8%208.70688L3.85375%2012.8538C3.75993%2012.9476%203.63268%2013.0003%203.5%2013.0003C3.36732%2013.0003%203.24007%2012.9476%203.14625%2012.8538C3.05243%2012.7599%202.99972%2012.6327%202.99972%2012.5C2.99972%2012.3673%203.05243%2012.2401%203.14625%2012.1463L7.29313%208L3.14625%203.85375C3.05243%203.75993%202.99972%203.63268%202.99972%203.5C2.99972%203.36732%203.05243%203.24007%203.14625%203.14625C3.24007%203.05243%203.36732%202.99972%203.5%202.99972C3.63268%202.99972%203.75993%203.05243%203.85375%203.14625L8%207.29313L12.1463%203.14625C12.2401%203.05243%2012.3673%202.99972%2012.5%202.99972C12.6327%202.99972%2012.7599%203.05243%2012.8538%203.14625C12.9476%203.24007%2013.0003%203.36732%2013.0003%203.5C13.0003%203.63268%2012.9476%203.75993%2012.8538%203.85375L8.70688%208L12.8538%2012.1463Z'%20fill='%239E2D28'/%3e%3c/g%3e%3c/svg%3e" alt="" width="16" height="16"></button></span><span class="val" data-promo-amount></span></div></div><p class="msg" data-promo-msg></p></div><div class="trow" data-discount-row hidden><span data-discount-name>Discount</span><span class="val" data-discount></span></div><div class="trow"><span><span data-ship-label>Shipping</span><span class="sub" data-ship-name>UPS Ground Shipping (7-9 business days)</span></span><span class="val" data-shipping></span></div><div class="trow"><span class="tip">Tax<button class="tip-btn" type="button" aria-describedby="tax-tip"><img src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='12'%20height='12'%20viewBox='0%200%2012%2012'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20id='Icon'%20clip-path='url(%23clip0_0_635)'%3e%3cpath%20id='Vector'%20d='M6%2012C9.282%2012%2012%209.282%2012%206C12%202.724%209.276%200%205.994%200C2.718%200%200%202.724%200%206C0%209.282%202.724%2012%206%2012ZM6%2011C3.224%2011%201.006%208.776%201.006%206C1.006%203.23%203.218%201%205.994%201C8.771%201%2010.994%203.23%2011%206C11.006%208.776%208.776%2011%206%2011ZM5.947%203.906C6.377%203.906%206.712%203.565%206.712%203.141C6.712%202.711%206.376%202.371%205.947%202.371C5.524%202.371%205.182%202.711%205.182%203.141C5.182%203.565%205.524%203.906%205.947%203.906ZM4.971%209.236H7.365C7.605%209.236%207.795%209.065%207.795%208.824C7.795%208.594%207.605%208.412%207.365%208.412H6.635V5.418C6.635%205.1%206.476%204.888%206.176%204.888H5.182C4.942%204.888%204.752%205.071%204.752%205.3C4.752%205.541%204.942%205.712%205.182%205.712H5.7V8.412H4.97C4.73%208.412%204.541%208.594%204.541%208.824C4.541%209.064%204.729%209.235%204.971%209.235V9.236Z'%20fill='%231A1A1A'/%3e%3c/g%3e%3cdefs%3e%3cclipPath%20id='clip0_0_635'%3e%3crect%20width='12'%20height='12'%20fill='white'/%3e%3c/clipPath%3e%3c/defs%3e%3c/svg%3e" alt="" width="12" height="12"></button><span class="tip-text" id="tax-tip" role="tooltip">Sales tax is calculated from ur shipping address.</span></span><span class="val muted" data-tax>Enter address to calculate</span></div><div class="trow total"><span>Total due</span><span class="val" data-total></span></div><!-- A plan code isn't taken off today's total: it comes off the monthly plan. --><div class="plan-promo" data-plan-promo hidden><div class="trow promo-applied-row"><span class="promo-chip" data-plan-promo-chip><svg class="promo-tag" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5v4.2c0 .4.16.78.44 1.06l6.8 6.8a1.5 1.5 0 0 0 2.12 0l4.2-4.2a1.5 1.5 0 0 0 0-2.12l-6.8-6.8A1.5 1.5 0 0 0 7.2 1H3a1.5 1.5 0 0 0-1.5 1.5Zm3 1a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z" fill="currentColor"></path></svg><span class="promo-code" data-plan-promo-code></span><button type="button" data-plan-promo-remove aria-label="remove plan code"><img src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='16'%20height='16'%20viewBox='0%200%2016%2016'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20id='close%20icon'%3e%3cpath%20id='Vector'%20d='M12.8538%2012.1463C12.9002%2012.1927%2012.9371%2012.2479%2012.9622%2012.3086C12.9873%2012.3692%2013.0003%2012.4343%2013.0003%2012.5C13.0003%2012.5657%2012.9873%2012.6308%2012.9622%2012.6914C12.9371%2012.7521%2012.9002%2012.8073%2012.8538%2012.8538C12.8073%2012.9002%2012.7521%2012.9371%2012.6914%2012.9622C12.6308%2012.9873%2012.5657%2013.0003%2012.5%2013.0003C12.4343%2013.0003%2012.3692%2012.9873%2012.3086%2012.9622C12.2479%2012.9371%2012.1927%2012.9002%2012.1463%2012.8538L8%208.70688L3.85375%2012.8538C3.75993%2012.9476%203.63268%2013.0003%203.5%2013.0003C3.36732%2013.0003%203.24007%2012.9476%203.14625%2012.8538C3.05243%2012.7599%202.99972%2012.6327%202.99972%2012.5C2.99972%2012.3673%203.05243%2012.2401%203.14625%2012.1463L7.29313%208L3.14625%203.85375C3.05243%203.75993%202.99972%203.63268%202.99972%203.5C2.99972%203.36732%203.05243%203.24007%203.14625%203.14625C3.24007%203.05243%203.36732%202.99972%203.5%202.99972C3.63268%202.99972%203.75993%203.05243%203.85375%203.14625L8%207.29313L12.1463%203.14625C12.2401%203.05243%2012.3673%202.99972%2012.5%202.99972C12.6327%202.99972%2012.7599%203.05243%2012.8538%203.14625C12.9476%203.24007%2013.0003%203.36732%2013.0003%203.5C13.0003%203.63268%2012.9476%203.75993%2012.8538%203.85375L8.70688%208L12.8538%2012.1463Z'%20fill='%239E2D28'/%3e%3c/g%3e%3c/svg%3e" alt="" width="16" height="16"></button></span><span data-plan-promo-title hidden>Plan discount</span><span class="val plan-promo-label" data-plan-promo-label></span></div><p class="msg" data-plan-promo-msg></p></div></div></div><section class="upsell" data-upsell hidden aria-labelledby="upsell-title"><div class="upsell-head"><h3 id="upsell-title">Add to your order</h3><div class="gal-nav" data-gal-nav><button class="gal-btn prev" type="button" aria-label="previous case" data-gal-prev><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13 8H3M7.5 3.5 3 8l4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><button class="gal-btn next" type="button" aria-label="next case" data-gal-next><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10M8.5 3.5 13 8l-4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></div></div><div class="gallery" data-gallery></div><p class="rec-count" data-gal-count aria-live="polite"></p><p class="msg" data-case-msg></p></section></div></aside><!-- Form (paper) --><main class="right"><div class="col"><!-- Phones, after paying: the result comes first, so the logo moves up with it. --><a class="logo logo-top" href="/" target="_blank" rel="noopener" aria-label="dumb.co home (opens in a new tab)"><img src="/_astro/logo-figma.DeHy8Z29_1V6OQa.webp" alt="dumb.co" width="187" height="40"></a><section class="screen" data-screen="loading" aria-live="polite"><h2>one sec…</h2></section><section class="screen" data-screen="error" hidden><h2>something went wrong</h2><p data-error-detail>ur card hasn't been charged. try again in a minute.</p><a class="pay" href="/checkout">try again</a><p>still stuck? email <a href="mailto:support@dumb.co">support@dumb.co</a></p></section><!-- Confirmation: Stripe's "thanks for your payment", in our words --><section class="screen" data-screen="paid" hidden><div class="done-check" aria-hidden="true"></div><h2>thanks for ur order</h2><p>a payment to <strong>Offline DC Inc.</strong> will appear on ur statement. we've emailed ur receipt.</p><p>we'll email again when ur dumbphone ships, with a link to activate it when it arrives. ur first plan payment is due 8 days after it ships.</p><a class="pay" href="/">back to dumb.co</a></section><section class="screen" data-screen="processing" hidden><h2>ur payment is processing</h2><p>we'll email u as soon as it goes through.</p><a class="pay" href="/">back to dumb.co</a></section><section class="screen" data-screen="unpaid" hidden><h2>ur payment didn't go through</h2><p>ur card hasn't been charged.</p><a class="pay" href="/checkout">try again</a></section><form data-screen="form" hidden novalidate><h1 class="form-title">Shipping information</h1><div class="group"><span class="label" id="contact-label">contact details</span><div class="stack" role="group" aria-labelledby="contact-label"><label class="stack-row"><img src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='16'%20height='16'%20viewBox='0%200%2016%2016'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20id='Image'%20clip-path='url(%23clip0_0_643)'%3e%3cpath%20id='Vector'%20d='M2.5%2014.4H13.5C13.72%2014.4%2013.9%2014.22%2013.9%2014C13.9%2012.122%2012.378%2010.6%2010.5%2010.6H5.5C3.622%2010.6%202.1%2012.122%202.1%2014C2.1%2014.22%202.28%2014.4%202.5%2014.4ZM2.5%2016H13.5C14.605%2016%2015.5%2015.105%2015.5%2014C15.5%2011.239%2013.261%209%2010.5%209H5.5C2.739%209%200.5%2011.239%200.5%2014C0.5%2015.105%201.395%2016%202.5%2016Z'%20fill-rule='evenodd'%20clip-rule='evenodd'%20fill='%231A1A1A'%20fill-opacity='0.5'/%3e%3cpath%20id='Vector_2'%20d='M8%206.4C9.325%206.4%2010.4%205.325%2010.4%204C10.4%202.675%209.325%201.6%208%201.6C6.675%201.6%205.6%202.675%205.6%204C5.6%205.325%206.675%206.4%208%206.4ZM8%208C10.21%208%2012%206.21%2012%204C12%201.79%2010.21%200%208%200C5.79%200%204%201.79%204%204C4%206.21%205.79%208%208%208Z'%20fill-rule='evenodd'%20clip-rule='evenodd'%20fill='%231A1A1A'%20fill-opacity='0.5'/%3e%3c/g%3e%3cdefs%3e%3cclipPath%20id='clip0_0_643'%3e%3crect%20width='16'%20height='16'%20fill='white'/%3e%3c/clipPath%3e%3c/defs%3e%3c/svg%3e" alt="" width="16" height="16"><input type="text" name="buyer_name" placeholder="Full name" autocomplete="name" maxlength="100" aria-label="full name"></label><label class="stack-row"><img src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='16'%20height='16'%20viewBox='0%200%2016%2016'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20id='Image'%3e%3cpath%20id='Vector'%20d='M8.75%2010.762C8.75%2010.348%209.086%2010.012%209.5%2010.012H12.5C12.914%2010.012%2013.25%2010.348%2013.25%2010.762C13.25%2011.176%2012.914%2011.512%2012.5%2011.512H9.5C9.086%2011.512%208.75%2011.176%208.75%2010.762Z'%20fill='%231A1A1A'%20fill-opacity='0.5'/%3e%3cpath%20id='Vector_2'%20d='M3%201.512C1.343%201.512%200%202.855%200%204.512V11.512C0%2013.169%201.343%2014.512%203%2014.512H13C14.657%2014.512%2016%2013.169%2016%2011.512V4.512C16%202.855%2014.657%201.512%2013%201.512H3ZM13%203.012H3C2.44%203.012%201.95%203.32%201.693%203.775C1.748%203.79%201.803%203.811%201.855%203.84L7.881%207.084C7.955%207.124%208.044%207.124%208.118%207.084L14.144%203.84C14.197%203.811%2014.251%203.79%2014.307%203.775C14.049%203.32%2013.56%203.012%2013%203.012ZM14.5%205.352L8.83%208.405C8.312%208.684%207.688%208.684%207.17%208.405L1.5%205.352V11.512C1.5%2012.341%202.172%2013.012%203%2013.012H13C13.828%2013.012%2014.5%2012.341%2014.5%2011.512V5.352Z'%20fill-rule='evenodd'%20clip-rule='evenodd'%20fill='%231A1A1A'%20fill-opacity='0.5'/%3e%3c/g%3e%3c/svg%3e" alt="" width="16" height="16"><input type="email" name="email" placeholder="email@example.com" autocomplete="email" aria-label="email"></label></div><p class="msg" data-contact-msg></p><!-- Newsletter opt-in (mockup) left out until the Brevo API is set up (Dec 4).
+                 To bring it back: a .check.newsletter label with
+                 <input type="checkbox" name="newsletter" /> here, and
+                 newsletter: form.elements.newsletter.checked in the details call.
+                 offline-payments already saves it as metadata.newsletter. --></div><fieldset class="group"><legend class="label">choose ur monthly phone plan</legend><div class="plans"><label class="plan"><input type="radio" name="plan" value="dumb"><span class="plan-main"><span class="plan-head"><span>dumb</span><span>$25.99/mo</span></span><span class="plan-line">for the music streaming lovers</span></span></label><label class="plan"><input type="radio" name="plan" value="dumber"><span class="plan-main"><span class="plan-head"><span>dumber</span><span>$20.99/mo</span></span><span class="plan-line">most popular plan</span></span></label><label class="plan"><input type="radio" name="plan" value="dumbest"><span class="plan-main"><span class="plan-head"><span>dumbest</span><span>$15.99/mo</span></span><span class="plan-line">for those ready to ditch their smartphone completely</span></span></label></div><p class="msg" data-plan-msg></p></fieldset><div class="compare"><table><thead><tr><th scope="col">compare plans</th><th scope="col">dumb</th><th scope="col">dumber</th><th scope="col">dumbest</th></tr></thead><tbody><tr><td>spotify &amp; apple music</td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="no" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='16'%20height='16'%20viewBox='0%200%2016%2016'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20id='close%20icon'%3e%3cpath%20id='Vector'%20d='M12.8538%2012.1463C12.9002%2012.1927%2012.9371%2012.2479%2012.9622%2012.3086C12.9873%2012.3692%2013.0003%2012.4343%2013.0003%2012.5C13.0003%2012.5657%2012.9873%2012.6308%2012.9622%2012.6914C12.9371%2012.7521%2012.9002%2012.8073%2012.8538%2012.8538C12.8073%2012.9002%2012.7521%2012.9371%2012.6914%2012.9622C12.6308%2012.9873%2012.5657%2013.0003%2012.5%2013.0003C12.4343%2013.0003%2012.3692%2012.9873%2012.3086%2012.9622C12.2479%2012.9371%2012.1927%2012.9002%2012.1463%2012.8538L8%208.70688L3.85375%2012.8538C3.75993%2012.9476%203.63268%2013.0003%203.5%2013.0003C3.36732%2013.0003%203.24007%2012.9476%203.14625%2012.8538C3.05243%2012.7599%202.99972%2012.6327%202.99972%2012.5C2.99972%2012.3673%203.05243%2012.2401%203.14625%2012.1463L7.29313%208L3.14625%203.85375C3.05243%203.75993%202.99972%203.63268%202.99972%203.5C2.99972%203.36732%203.05243%203.24007%203.14625%203.14625C3.24007%203.05243%203.36732%202.99972%203.5%202.99972C3.63268%202.99972%203.75993%203.05243%203.85375%203.14625L8%207.29313L12.1463%203.14625C12.2401%203.05243%2012.3673%202.99972%2012.5%202.99972C12.6327%202.99972%2012.7599%203.05243%2012.8538%203.14625C12.9476%203.24007%2013.0003%203.36732%2013.0003%203.5C13.0003%203.63268%2012.9476%203.75993%2012.8538%203.85375L8.70688%208L12.8538%2012.1463Z'%20fill='%239E2D28'/%3e%3c/g%3e%3c/svg%3e" alt="not included" width="16" height="16"></td><td class="mark"><img class="no" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='16'%20height='16'%20viewBox='0%200%2016%2016'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20id='close%20icon'%3e%3cpath%20id='Vector'%20d='M12.8538%2012.1463C12.9002%2012.1927%2012.9371%2012.2479%2012.9622%2012.3086C12.9873%2012.3692%2013.0003%2012.4343%2013.0003%2012.5C13.0003%2012.5657%2012.9873%2012.6308%2012.9622%2012.6914C12.9371%2012.7521%2012.9002%2012.8073%2012.8538%2012.8538C12.8073%2012.9002%2012.7521%2012.9371%2012.6914%2012.9622C12.6308%2012.9873%2012.5657%2013.0003%2012.5%2013.0003C12.4343%2013.0003%2012.3692%2012.9873%2012.3086%2012.9622C12.2479%2012.9371%2012.1927%2012.9002%2012.1463%2012.8538L8%208.70688L3.85375%2012.8538C3.75993%2012.9476%203.63268%2013.0003%203.5%2013.0003C3.36732%2013.0003%203.24007%2012.9476%203.14625%2012.8538C3.05243%2012.7599%202.99972%2012.6327%202.99972%2012.5C2.99972%2012.3673%203.05243%2012.2401%203.14625%2012.1463L7.29313%208L3.14625%203.85375C3.05243%203.75993%202.99972%203.63268%202.99972%203.5C2.99972%203.36732%203.05243%203.24007%203.14625%203.14625C3.24007%203.05243%203.36732%202.99972%203.5%202.99972C3.63268%202.99972%203.75993%203.05243%203.85375%203.14625L8%207.29313L12.1463%203.14625C12.2401%203.05243%2012.3673%202.99972%2012.5%202.99972C12.6327%202.99972%2012.7599%203.05243%2012.8538%203.14625C12.9476%203.24007%2013.0003%203.36732%2013.0003%203.5C13.0003%203.63268%2012.9476%203.75993%2012.8538%203.85375L8.70688%208L12.8538%2012.1463Z'%20fill='%239E2D28'/%3e%3c/g%3e%3c/svg%3e" alt="not included" width="16" height="16"></td></tr><tr><td>podcast</td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="no" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='16'%20height='16'%20viewBox='0%200%2016%2016'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20id='close%20icon'%3e%3cpath%20id='Vector'%20d='M12.8538%2012.1463C12.9002%2012.1927%2012.9371%2012.2479%2012.9622%2012.3086C12.9873%2012.3692%2013.0003%2012.4343%2013.0003%2012.5C13.0003%2012.5657%2012.9873%2012.6308%2012.9622%2012.6914C12.9371%2012.7521%2012.9002%2012.8073%2012.8538%2012.8538C12.8073%2012.9002%2012.7521%2012.9371%2012.6914%2012.9622C12.6308%2012.9873%2012.5657%2013.0003%2012.5%2013.0003C12.4343%2013.0003%2012.3692%2012.9873%2012.3086%2012.9622C12.2479%2012.9371%2012.1927%2012.9002%2012.1463%2012.8538L8%208.70688L3.85375%2012.8538C3.75993%2012.9476%203.63268%2013.0003%203.5%2013.0003C3.36732%2013.0003%203.24007%2012.9476%203.14625%2012.8538C3.05243%2012.7599%202.99972%2012.6327%202.99972%2012.5C2.99972%2012.3673%203.05243%2012.2401%203.14625%2012.1463L7.29313%208L3.14625%203.85375C3.05243%203.75993%202.99972%203.63268%202.99972%203.5C2.99972%203.36732%203.05243%203.24007%203.14625%203.14625C3.24007%203.05243%203.36732%202.99972%203.5%202.99972C3.63268%202.99972%203.75993%203.05243%203.85375%203.14625L8%207.29313L12.1463%203.14625C12.2401%203.05243%2012.3673%202.99972%2012.5%202.99972C12.6327%202.99972%2012.7599%203.05243%2012.8538%203.14625C12.9476%203.24007%2013.0003%203.36732%2013.0003%203.5C13.0003%203.63268%2012.9476%203.75993%2012.8538%203.85375L8.70688%208L12.8538%2012.1463Z'%20fill='%239E2D28'/%3e%3c/g%3e%3c/svg%3e" alt="not included" width="16" height="16"></td><td class="mark"><img class="no" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='16'%20height='16'%20viewBox='0%200%2016%2016'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20id='close%20icon'%3e%3cpath%20id='Vector'%20d='M12.8538%2012.1463C12.9002%2012.1927%2012.9371%2012.2479%2012.9622%2012.3086C12.9873%2012.3692%2013.0003%2012.4343%2013.0003%2012.5C13.0003%2012.5657%2012.9873%2012.6308%2012.9622%2012.6914C12.9371%2012.7521%2012.9002%2012.8073%2012.8538%2012.8538C12.8073%2012.9002%2012.7521%2012.9371%2012.6914%2012.9622C12.6308%2012.9873%2012.5657%2013.0003%2012.5%2013.0003C12.4343%2013.0003%2012.3692%2012.9873%2012.3086%2012.9622C12.2479%2012.9371%2012.1927%2012.9002%2012.1463%2012.8538L8%208.70688L3.85375%2012.8538C3.75993%2012.9476%203.63268%2013.0003%203.5%2013.0003C3.36732%2013.0003%203.24007%2012.9476%203.14625%2012.8538C3.05243%2012.7599%202.99972%2012.6327%202.99972%2012.5C2.99972%2012.3673%203.05243%2012.2401%203.14625%2012.1463L7.29313%208L3.14625%203.85375C3.05243%203.75993%202.99972%203.63268%202.99972%203.5C2.99972%203.36732%203.05243%203.24007%203.14625%203.14625C3.24007%203.05243%203.36732%202.99972%203.5%202.99972C3.63268%202.99972%203.75993%203.05243%203.85375%203.14625L8%207.29313L12.1463%203.14625C12.2401%203.05243%2012.3673%202.99972%2012.5%202.99972C12.6327%202.99972%2012.7599%203.05243%2012.8538%203.14625C12.9476%203.24007%2013.0003%203.36732%2013.0003%203.5C13.0003%203.63268%2012.9476%203.75993%2012.8538%203.85375L8.70688%208L12.8538%2012.1463Z'%20fill='%239E2D28'/%3e%3c/g%3e%3c/svg%3e" alt="not included" width="16" height="16"></td></tr><tr><td>forward calls to dumbphone</td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="no" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='16'%20height='16'%20viewBox='0%200%2016%2016'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20id='close%20icon'%3e%3cpath%20id='Vector'%20d='M12.8538%2012.1463C12.9002%2012.1927%2012.9371%2012.2479%2012.9622%2012.3086C12.9873%2012.3692%2013.0003%2012.4343%2013.0003%2012.5C13.0003%2012.5657%2012.9873%2012.6308%2012.9622%2012.6914C12.9371%2012.7521%2012.9002%2012.8073%2012.8538%2012.8538C12.8073%2012.9002%2012.7521%2012.9371%2012.6914%2012.9622C12.6308%2012.9873%2012.5657%2013.0003%2012.5%2013.0003C12.4343%2013.0003%2012.3692%2012.9873%2012.3086%2012.9622C12.2479%2012.9371%2012.1927%2012.9002%2012.1463%2012.8538L8%208.70688L3.85375%2012.8538C3.75993%2012.9476%203.63268%2013.0003%203.5%2013.0003C3.36732%2013.0003%203.24007%2012.9476%203.14625%2012.8538C3.05243%2012.7599%202.99972%2012.6327%202.99972%2012.5C2.99972%2012.3673%203.05243%2012.2401%203.14625%2012.1463L7.29313%208L3.14625%203.85375C3.05243%203.75993%202.99972%203.63268%202.99972%203.5C2.99972%203.36732%203.05243%203.24007%203.14625%203.14625C3.24007%203.05243%203.36732%202.99972%203.5%202.99972C3.63268%202.99972%203.75993%203.05243%203.85375%203.14625L8%207.29313L12.1463%203.14625C12.2401%203.05243%2012.3673%202.99972%2012.5%202.99972C12.6327%202.99972%2012.7599%203.05243%2012.8538%203.14625C12.9476%203.24007%2013.0003%203.36732%2013.0003%203.5C13.0003%203.63268%2012.9476%203.75993%2012.8538%203.85375L8.70688%208L12.8538%2012.1463Z'%20fill='%239E2D28'/%3e%3c/g%3e%3c/svg%3e" alt="not included" width="16" height="16"></td></tr><tr><td>sync txts/contacts</td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="no" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='16'%20height='16'%20viewBox='0%200%2016%2016'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20id='close%20icon'%3e%3cpath%20id='Vector'%20d='M12.8538%2012.1463C12.9002%2012.1927%2012.9371%2012.2479%2012.9622%2012.3086C12.9873%2012.3692%2013.0003%2012.4343%2013.0003%2012.5C13.0003%2012.5657%2012.9873%2012.6308%2012.9622%2012.6914C12.9371%2012.7521%2012.9002%2012.8073%2012.8538%2012.8538C12.8073%2012.9002%2012.7521%2012.9371%2012.6914%2012.9622C12.6308%2012.9873%2012.5657%2013.0003%2012.5%2013.0003C12.4343%2013.0003%2012.3692%2012.9873%2012.3086%2012.9622C12.2479%2012.9371%2012.1927%2012.9002%2012.1463%2012.8538L8%208.70688L3.85375%2012.8538C3.75993%2012.9476%203.63268%2013.0003%203.5%2013.0003C3.36732%2013.0003%203.24007%2012.9476%203.14625%2012.8538C3.05243%2012.7599%202.99972%2012.6327%202.99972%2012.5C2.99972%2012.3673%203.05243%2012.2401%203.14625%2012.1463L7.29313%208L3.14625%203.85375C3.05243%203.75993%202.99972%203.63268%202.99972%203.5C2.99972%203.36732%203.05243%203.24007%203.14625%203.14625C3.24007%203.05243%203.36732%202.99972%203.5%202.99972C3.63268%202.99972%203.75993%203.05243%203.85375%203.14625L8%207.29313L12.1463%203.14625C12.2401%203.05243%2012.3673%202.99972%2012.5%202.99972C12.6327%202.99972%2012.7599%203.05243%2012.8538%203.14625C12.9476%203.24007%2013.0003%203.36732%2013.0003%203.5C13.0003%203.63268%2012.9476%203.75993%2012.8538%203.85375L8.70688%208L12.8538%2012.1463Z'%20fill='%239E2D28'/%3e%3c/g%3e%3c/svg%3e" alt="not included" width="16" height="16"></td></tr><tr><td>signal</td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="no" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='16'%20height='16'%20viewBox='0%200%2016%2016'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20id='close%20icon'%3e%3cpath%20id='Vector'%20d='M12.8538%2012.1463C12.9002%2012.1927%2012.9371%2012.2479%2012.9622%2012.3086C12.9873%2012.3692%2013.0003%2012.4343%2013.0003%2012.5C13.0003%2012.5657%2012.9873%2012.6308%2012.9622%2012.6914C12.9371%2012.7521%2012.9002%2012.8073%2012.8538%2012.8538C12.8073%2012.9002%2012.7521%2012.9371%2012.6914%2012.9622C12.6308%2012.9873%2012.5657%2013.0003%2012.5%2013.0003C12.4343%2013.0003%2012.3692%2012.9873%2012.3086%2012.9622C12.2479%2012.9371%2012.1927%2012.9002%2012.1463%2012.8538L8%208.70688L3.85375%2012.8538C3.75993%2012.9476%203.63268%2013.0003%203.5%2013.0003C3.36732%2013.0003%203.24007%2012.9476%203.14625%2012.8538C3.05243%2012.7599%202.99972%2012.6327%202.99972%2012.5C2.99972%2012.3673%203.05243%2012.2401%203.14625%2012.1463L7.29313%208L3.14625%203.85375C3.05243%203.75993%202.99972%203.63268%202.99972%203.5C2.99972%203.36732%203.05243%203.24007%203.14625%203.14625C3.24007%203.05243%203.36732%202.99972%203.5%202.99972C3.63268%202.99972%203.75993%203.05243%203.85375%203.14625L8%207.29313L12.1463%203.14625C12.2401%203.05243%2012.3673%202.99972%2012.5%202.99972C12.6327%202.99972%2012.7599%203.05243%2012.8538%203.14625C12.9476%203.24007%2013.0003%203.36732%2013.0003%203.5C13.0003%203.63268%2012.9476%203.75993%2012.8538%203.85375L8.70688%208L12.8538%2012.1463Z'%20fill='%239E2D28'/%3e%3c/g%3e%3c/svg%3e" alt="not included" width="16" height="16"></td></tr><tr><td>whatsapp</td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="no" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='16'%20height='16'%20viewBox='0%200%2016%2016'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20id='close%20icon'%3e%3cpath%20id='Vector'%20d='M12.8538%2012.1463C12.9002%2012.1927%2012.9371%2012.2479%2012.9622%2012.3086C12.9873%2012.3692%2013.0003%2012.4343%2013.0003%2012.5C13.0003%2012.5657%2012.9873%2012.6308%2012.9622%2012.6914C12.9371%2012.7521%2012.9002%2012.8073%2012.8538%2012.8538C12.8073%2012.9002%2012.7521%2012.9371%2012.6914%2012.9622C12.6308%2012.9873%2012.5657%2013.0003%2012.5%2013.0003C12.4343%2013.0003%2012.3692%2012.9873%2012.3086%2012.9622C12.2479%2012.9371%2012.1927%2012.9002%2012.1463%2012.8538L8%208.70688L3.85375%2012.8538C3.75993%2012.9476%203.63268%2013.0003%203.5%2013.0003C3.36732%2013.0003%203.24007%2012.9476%203.14625%2012.8538C3.05243%2012.7599%202.99972%2012.6327%202.99972%2012.5C2.99972%2012.3673%203.05243%2012.2401%203.14625%2012.1463L7.29313%208L3.14625%203.85375C3.05243%203.75993%202.99972%203.63268%202.99972%203.5C2.99972%203.36732%203.05243%203.24007%203.14625%203.14625C3.24007%203.05243%203.36732%202.99972%203.5%202.99972C3.63268%202.99972%203.75993%203.05243%203.85375%203.14625L8%207.29313L12.1463%203.14625C12.2401%203.05243%2012.3673%202.99972%2012.5%202.99972C12.6327%202.99972%2012.7599%203.05243%2012.8538%203.14625C12.9476%203.24007%2013.0003%203.36732%2013.0003%203.5C13.0003%203.63268%2012.9476%203.75993%2012.8538%203.85375L8.70688%208L12.8538%2012.1463Z'%20fill='%239E2D28'/%3e%3c/g%3e%3c/svg%3e" alt="not included" width="16" height="16"></td></tr><tr><td>unlimited calls/sms</td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td></tr><tr><td>1GB data</td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td></tr><tr><td>mp3 music</td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td></tr><tr><td>custom maps</td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td></tr><tr><td>rideshare</td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td></tr><tr><td>2 factor authentication</td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td><td class="mark"><img class="ok" src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='14.3514'%20height='10.3333'%20viewBox='0%200%2014.3514%2010.3333'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20id='Vector'%20d='M14.1832%200.980478L4.9987%2010.165C4.94538%2010.2183%204.88207%2010.2607%204.81239%2010.2896C4.7427%2010.3185%204.66801%2010.3333%204.59257%2010.3333C4.51713%2010.3333%204.44244%2010.3185%204.37275%2010.2896C4.30306%2010.2607%204.23975%2010.2183%204.18644%2010.165L0.168223%206.14676C0.0605117%206.03905%200%205.89296%200%205.74063C0%205.5883%200.0605117%205.44222%200.168223%205.3345C0.275935%205.22679%200.422023%205.16628%200.57435%205.16628C0.726678%205.16628%200.872766%205.22679%200.980477%205.3345L4.59257%208.94731L13.3709%200.168223C13.4787%200.0605114%2013.6247%20-1.13493e-09%2013.7771%200C13.9294%201.13493e-09%2014.0755%200.0605114%2014.1832%200.168223C14.2909%200.275935%2014.3514%200.422023%2014.3514%200.57435C14.3514%200.726678%2014.2909%200.872766%2014.1832%200.980478Z'%20fill='%23007021'/%3e%3c/svg%3e" alt="included" width="14" height="10"></td></tr></tbody></table><p class="see-plans">see plans at <a href="/shop" target="_blank" rel="noopener">dumb.co/shop</a>. not sure which plan? <a href="/quiz" target="_blank" rel="noopener">take the quiz</a></p></div><div class="group"><label class="label" for="why">why do u wanna dumb down?</label><input class="text-input" id="why" type="text" name="why" maxlength="300" autocomplete="off"></div><div class="group"><label class="label" for="referral">how did u hear about us?</label><input class="text-input" id="referral" type="text" name="referral" maxlength="300" autocomplete="off"></div><!-- No label of ours: in "condensed" mode Stripe's address form brings its own. --><div class="group"><div class="stripe-slot" id="shipping-element"></div><!-- Shown in the form's place from Pay on: Stripe requires the
+                 address form gone before it charges (server-only shipping). --><div class="ship-summary" data-ship-summary hidden><span class="ship-label">Shipping information</span><div class="ship-box"><div class="ship-lines" data-ship-lines></div><button type="button" class="ship-edit" data-ship-edit>edit</button></div></div></div><h2 class="pay-title">payment method</h2><div class="stripe-slot" id="payment-element"></div><p class="note">Today, you’re only paying for the dumbphone. Your first plan payment is due <strong>8 days after your phone ships</strong> - even if you haven’t activated it. You’ll be billed monthly after that.</p><p class="terms">By confirming your payment, you allow Offline DC Inc. to charge you for this payment and future payments in accordance with their terms.</p><button class="pay" type="submit" data-pay disabled><span class="label-text">Pay</span><span class="spinner" aria-hidden="true"></span></button><p class="msg" data-pay-msg role="alert"></p></form><footer class="foot"><a class="powered" href="https://stripe.com" target="_blank" rel="noopener">Powered by <img src="data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='33'%20height='16'%20viewBox='0%200%2033%2016'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20id='Image'%3e%3cpath%20id='Vector'%20d='M32.956%207.925C32.956%205.612%2031.836%203.787%2029.695%203.787C27.545%203.787%2026.244%205.612%2026.244%207.907C26.244%2010.626%2027.779%2011.999%2029.984%2011.999C31.059%2011.999%2031.872%2011.755%2032.486%2011.412V9.605C31.872%209.912%2031.167%2010.102%2030.273%2010.102C29.397%2010.102%2028.62%209.795%2028.52%208.729H32.938C32.938%208.611%2032.956%208.141%2032.956%207.925ZM28.493%207.066C28.493%206.046%2029.117%205.621%2029.686%205.621C30.236%205.621%2030.824%206.045%2030.824%207.066H28.493ZM22.756%203.787C21.871%203.787%2021.302%204.202%2020.986%204.491L20.868%203.931H18.88V14.466L21.139%2013.986L21.148%2011.43C21.473%2011.665%2021.952%2012%2022.748%2012C24.364%2012%2025.837%2010.698%2025.837%207.834C25.827%205.214%2024.336%203.787%2022.756%203.787ZM22.214%2010.012C21.681%2010.012%2021.364%209.822%2021.148%209.587L21.139%206.235C21.374%205.973%2021.699%205.792%2022.214%205.792C23.036%205.792%2023.605%206.714%2023.605%207.897C23.605%209.108%2023.044%2010.012%2022.214%2010.012ZM18.04%202.766V0.932L15.772%201.411V3.254L18.04%202.766ZM15.772%203.94H18.04V11.845H15.772V3.94ZM13.342%204.609L13.198%203.94H11.246V11.846H13.505V6.488C14.038%205.792%2014.941%205.918%2015.221%206.018V3.94C14.932%203.832%2013.875%203.633%2013.342%204.609ZM8.825%201.98L6.62%202.45L6.611%209.686C6.611%2011.023%207.614%2012.008%208.951%2012.008C9.692%2012.008%2010.234%2011.873%2010.532%2011.71V9.876C10.243%209.993%208.816%2010.409%208.816%209.072V5.865H10.532V3.94H8.816L8.825%201.98ZM2.718%206.235C2.718%205.883%203.007%205.747%203.485%205.747C4.172%205.747%205.039%205.955%205.726%206.325V4.202C5.01298%203.92088%204.25241%203.77997%203.486%203.787C1.651%203.787%200.432%204.744%200.432%206.344C0.432%208.837%203.865%208.44%203.865%209.514C3.865%209.93%203.504%2010.066%202.998%2010.066C2.248%2010.066%201.29%209.759%200.531%209.343V11.493C1.371%2011.855%202.221%2012.008%202.998%2012.008C4.877%2012.008%206.168%2011.078%206.168%209.46C6.16%206.768%202.718%207.247%202.718%206.235Z'%20fill-rule='evenodd'%20clip-rule='evenodd'%20fill='%231A1A1A'%20fill-opacity='0.8'/%3e%3c/g%3e%3c/svg%3e" alt="stripe" width="33" height="16"></a><span class="sep" aria-hidden="true"></span><a href="https://stripe.com/legal/consumer" target="_blank" rel="noopener">Terms</a><a href="https://stripe.com/privacy" target="_blank" rel="noopener">Privacy</a></footer></div></main></div><script>(function(){const PUBLISHABLE_KEY = "pk_live_51SsPCj6YQdMFHNu4mcGWO2bzT2ifhJV0KrqrHiDrbgX864THixKokWDJberbUUSWCpfiFhIhkx58LvGeizXyqayH00WXOtTwqd";
+const API_URL = "https://offline-payments-cf16686ef076.herokuapp.com";
+const DEV_ON_LIVE = false;
+const PHONE_IMG = "/_astro/phone.COVagcpD_Z2fKdy.webp";
+const PHONE_BLURB = "$20 phone with dumbOS + SIM card. plans start at $15.99/mo + tax, billed monthly starting 8 days after shipping.";
+const CASE_IMAGES = {};
+const base = "/";
+
+  (() => {
+    const $ = (sel) => document.querySelector(sel);
+    const screens = document.querySelectorAll("[data-screen]");
+    const show = (name) => {
+      screens.forEach((s) => { s.hidden = s.dataset.screen !== name; });
+      $(".body").dataset.view = name; // lets CSS reorder the columns for result screens
+    };
+    const fail = (detail) => {
+      if (detail) $("[data-error-detail]").textContent = detail;
+      show("error");
+    };
+    // Stripe.js money: a formatted string, or { amount: "$1.00", minorUnitsAmount } in newer versions.
+    const money = (v) => (typeof v === "string" ? v : v && typeof v.amount === "string" ? v.amount : "");
+    const minor = (v) => (v && typeof v.minorUnitsAmount === "number" ? v.minorUnitsAmount : typeof v === "number" ? v : null);
+
+    async function api(path, options = {}) {
+      const res = await fetch(API_URL + path, {
+        ...options,
+        headers: { "content-type": "application/json", ...(options.headers || {}) },
+      });
+      let body = null;
+      try { body = await res.json(); } catch {}
+      if (!res.ok) {
+        const err = new Error((body && body.error) || `http_${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      return body;
+    }
+
+    const params = new URLSearchParams(location.search);
+    const returnedId = params.get("session_id");
+    if (DEV_ON_LIVE) return fail("dev server is on the LIVE Stripe key. put the sandbox values in .env.development.local and restart npx astro dev.");
+    // Paid (or tried to): the confirmation is its own page now, dumb.co/thank-you
+    // (Figma confirmation.exe). offline-payments returns there directly; this
+    // catches sessions made before that change and a CHECKOUT_RETURN_URL that
+    // still points at /checkout. (showResult below is no longer reached.)
+    if (returnedId) return location.replace(`${base}thank-you?session_id=${encodeURIComponent(returnedId)}`);
+    if (!PUBLISHABLE_KEY || typeof Stripe !== "function") return fail("checkout couldn't load. try again in a minute.");
+    startCheckout();
+
+    // ---- Confirmation (Stripe sends the customer back with ?session_id=) --
+    // The order summary on the left stays after payment, as on Stripe's
+    // confirmation: offline-payments returns the items and totals (no
+    // customer data) with the status.
+    function renderPaidSummary(s) {
+      const fmt = (cents) => new Intl.NumberFormat("en-US", { style: "currency", currency: (s.currency || "usd").toUpperCase() }).format((cents || 0) / 100);
+      const caseColour = (name) => (/yellow/i.test(name) ? "yellow" : /pink/i.test(name) ? "pink" : /black/i.test(name) ? "black" : null);
+      const isCase = (name) => /\bcases?\b/i.test(name || "");
+      $("[data-lines]").replaceChildren(
+        ...s.items.map((it) => {
+          const row = document.createElement("div");
+          row.className = "line";
+          const pic = document.createElement("div");
+          pic.className = "line-img";
+          const art = isCase(it.name) ? CASE_IMAGES[caseColour(it.name)] || {} : { image: PHONE_IMG };
+          if (art.image) {
+            const im = document.createElement("img");
+            im.src = art.image; im.alt = "";
+            pic.append(im);
+          } else {
+            const tile = document.createElement("span");
+            tile.className = "tile";
+            tile.style.background = art.swatch || "#eee";
+            pic.append(tile);
+          }
+          const main = document.createElement("div");
+          main.className = "line-main";
+          const head = document.createElement("div");
+          head.className = "line-head";
+          const nm = document.createElement("span");
+          nm.textContent = it.name;
+          const amt = document.createElement("span");
+          amt.textContent = fmt(it.amount);
+          head.append(nm, amt);
+          main.append(head);
+          if (it.quantity > 1) {
+            const q = document.createElement("p");
+            q.className = "line-qty";
+            q.textContent = `Qty ${it.quantity}`;
+            main.append(q);
+          }
+          if (!isCase(it.name)) {
+            const d = document.createElement("p");
+            d.className = "line-desc";
+            d.textContent = PHONE_BLURB;
+            main.append(d);
+          }
+          row.append(pic, main);
+          return row;
+        }),
+      );
+      $("[data-totals]").hidden = false;
+      document.querySelector(".promo").hidden = true; // nothing to apply after payment
+      $("[data-subtotal]").textContent = fmt(s.amount_subtotal);
+      if (s.amount_discount) {
+        $("[data-discount-row]").hidden = false;
+        $("[data-discount-name]").textContent = "Discount";
+        $("[data-discount]").textContent = `−${fmt(s.amount_discount)}`;
+      }
+      $("[data-ship-name]").textContent = s.shipping_name || "";
+      $("[data-shipping]").textContent = fmt(s.amount_shipping);
+      const tax = $("[data-tax]");
+      tax.textContent = fmt(s.amount_tax);
+      tax.classList.remove("muted");
+      document.querySelector(".tip-btn").hidden = true;
+      $("[data-total]").textContent = fmt(s.amount_total);
+      document.querySelector(".trow.total span").textContent = s.status === "complete" ? "Total paid" : "Total due";
+      if (s.plan_discount) {
+        $("[data-plan-promo]").hidden = false;
+        $("[data-plan-promo-label]").textContent = s.plan_discount;
+        $("[data-plan-promo-chip]").hidden = true;
+        $("[data-plan-promo-title]").hidden = false; // no code to show after payment
+      }
+    }
+
+    async function showResult(id) {
+      try {
+        const s = await api(`/checkout/session/status?session_id=${encodeURIComponent(id)}`);
+        if (typeof s.amount_total === "number") {
+          $("[data-amount]").textContent = new Intl.NumberFormat("en-US", { style: "currency", currency: (s.currency || "usd").toUpperCase() }).format(s.amount_total / 100);
+          if (s.status === "complete") $("[data-pay-to]").textContent = "Paid to Offline DC Inc.";
+        }
+        if (Array.isArray(s.items) && s.items.length) renderPaidSummary(s);
+        if (s.status === "complete" && s.payment_status === "paid") show("paid");
+        else if (s.status === "complete") show("processing");
+        else show("unpaid");
+      } catch {
+        fail("we couldn't check ur payment. if u were charged, ur receipt is in ur email.");
+      }
+    }
+
+    // ---- Checkout ---------------------------------------------------------
+    async function startCheckout() {
+      const form = $("form[data-screen=form]");
+      const payBtn = $("[data-pay]");
+      const stripe = Stripe(PUBLISHABLE_KEY);
+      const CASES_COUNT = document.querySelectorAll("[data-rec]").length;
+
+      // Preselect a plan from ?plan= (the quiz result passes it).
+      const wanted = String(params.get("plan") || "").toLowerCase();
+      const radio = form.querySelector(`input[name=plan][value="${CSS.escape(wanted)}"]`);
+      if (radio) radio.checked = true;
+
+      // Tab / Shift+Tab step through the three plans one at a time (browsers
+      // otherwise jump out of a radio group after one stop). The arrow keys
+      // still change the plan as usual; Space picks the focused one. Tab past
+      // the last plan (or Shift+Tab before the first) leaves as normal.
+      const planRadios = [...form.querySelectorAll("input[name=plan]")];
+      form.addEventListener("keydown", (e) => {
+        // Enter picks the focused plan (like Space), and never submits the
+        // form (which would run Pay's checks from the plan list).
+        if (e.key === "Enter" && planRadios.includes(e.target)) {
+          e.preventDefault();
+          if (!e.target.checked) {
+            e.target.checked = true;
+            e.target.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+          return;
+        }
+        if (e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey) return;
+        const i = planRadios.indexOf(e.target);
+        if (i < 0) return;
+        const next = planRadios[i + (e.shiftKey ? -1 : 1)];
+        if (!next) return;
+        e.preventDefault();
+        next.focus();
+      });
+      // Tabbing INTO the group lands on the chosen plan by default (dumber,
+      // from the quiz), skipping the ones before it. Start at the first plan
+      // going forward, the last going back.
+      let tabDir = 0;
+      document.addEventListener("keydown", (e) => { if (e.key === "Tab") { tabDir = e.shiftKey ? -1 : 1; setTimeout(() => (tabDir = 0)); } }, true);
+      form.addEventListener("focusin", (e) => {
+        if (!tabDir || !planRadios.includes(e.target) || planRadios.includes(e.relatedTarget)) return;
+        const start = tabDir > 0 ? planRadios[0] : planRadios[planRadios.length - 1];
+        if (e.target !== start) start.focus();
+      });
+
+      let sessionId = null;
+      const clientSecret = api("/checkout/session", { method: "POST", body: JSON.stringify({ shipping: "server" }) }).then((d) => {
+        sessionId = String(d.clientSecret).split("_secret_")[0];
+        return d.clientSecret;
+      });
+      clientSecret.catch(() => fail("checkout couldn't load. try again in a minute."));
+
+      // Stripe's Elements, dressed like the mockup's fields.
+      const appearance = {
+        theme: "stripe",
+        // "condensed": card number / expiry / CVC joined into one box, and the
+        // address fields stacked, as on Stripe's hosted checkout (the mockup).
+        inputs: "condensed",
+        labels: "above",
+        variables: {
+          colorPrimary: "#1a1a1a",
+          colorBackground: "#ffffff",
+          colorText: "#1a1a1a",
+          colorTextSecondary: "rgba(26,26,26,0.7)",
+          colorTextPlaceholder: "rgba(26,26,26,0.6)",
+          colorDanger: "#df1b41",
+          fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Ubuntu, sans-serif',
+          fontWeightNormal: "400",
+          fontWeightMedium: "500",
+          fontWeightBold: "600",
+          fontSizeBase: "14px",
+          borderRadius: "6px",
+        },
+        rules: {
+          ".Input": { border: "1px solid #e0e0e0", boxShadow: "0 1px 1.5px rgba(0,0,0,0.05)" },
+          ".Input:focus": { border: "1px solid rgba(26,26,26,0.6)", boxShadow: "0 0 0 3px rgba(26,26,26,0.12)" },
+          ".Label": { fontWeight: "500", fontSize: "13px", color: "rgba(26,26,26,0.7)" },
+          // Payment methods as one bordered list with a radio each (Card, …), as on Stripe's page.
+          ".AccordionItem": { border: "1px solid #e0e0e0", boxShadow: "0 2px 4px rgba(0,0,0,0.07), 0 1px 1.5px rgba(0,0,0,0.05)", padding: "16px" },
+          ".AccordionItem--selected": { color: "#1a1a1a" },
+          ".AccordionItemLabel": { fontWeight: "500", fontSize: "14px" },
+        },
+      };
+      const init = (stripe.initCheckoutElementsSdk || stripe.initCheckout).bind(stripe);
+      const checkout = init({ clientSecret, elementsOptions: { appearance, syncAddressCheckbox: "none" } });
+      
+      const shippingEl = checkout.createShippingAddressElement({ fields: { phone: "always" } });
+      shippingEl.mount("#shipping-element");
+      // Our own terms line sits above Pay (the mockup), so the Element doesn't repeat it.
+      checkout.createPaymentElement({
+        terms: { card: "never" },
+        // Stripe's hosted layout: each payment method a row with a radio, open on load.
+        layout: { type: "accordion", radios: true, defaultCollapsed: false, spacedAccordionItems: false },
+      }).mount("#payment-element");
+
+      let session = null;
+      let busy = false;
+      let caseBusy = false;
+      let cart = new Set();
+
+      const setPayState = () => {
+        // Not disabled while the form is incomplete: a grey button gives no
+        // reason. Clicking runs our checks, then actions.confirm(), whose
+        // errors name (and Stripe's Elements highlight) whatever is missing.
+        payBtn.disabled = busy || !session;
+        payBtn.classList.toggle("busy", busy);
+        payBtn.setAttribute("aria-busy", busy ? "true" : "false");
+        // Just "Pay", as in the mockup: the total is in the summary.
+      };
+
+      // Which case a line item is (by its Stripe name), for its picture.
+      const isCase = (name) => /\bcases?\b/i.test(name || "");
+      const caseColour = (name) => (/yellow/i.test(name) ? "yellow" : /pink/i.test(name) ? "pink" : /black/i.test(name) ? "black" : null);
+
+      function lineRow(li) {
+        const row = document.createElement("div");
+        row.className = "line";
+        const pic = document.createElement("div");
+        pic.className = "line-img";
+        const colour = isCase(li.name) ? caseColour(li.name) : null;
+        const art = isCase(li.name) ? CASE_IMAGES[colour] || {} : { image: PHONE_IMG };
+        if (art.image) {
+          const im = document.createElement("img");
+          im.src = art.image; im.alt = "";
+          pic.append(im);
+        } else {
+          const tile = document.createElement("span");
+          tile.className = "tile";
+          tile.style.background = art.swatch || "#eee";
+          pic.append(tile);
+        }
+        const main = document.createElement("div");
+        main.className = "line-main";
+        const head = document.createElement("div");
+        head.className = "line-head";
+        const nm = document.createElement("span");
+        nm.textContent = li.name;
+        const amt = document.createElement("span");
+        amt.textContent = money(li.subtotal) || money(li.total);
+        head.append(nm, amt);
+        main.append(head);
+        if (li.quantity > 1) {
+          const q = document.createElement("p");
+          q.className = "line-qty";
+          q.textContent = `Qty ${li.quantity}`;
+          main.append(q);
+        }
+        if (colour) {
+          const rm = document.createElement("button");
+          rm.type = "button";
+          rm.className = "line-remove";
+          rm.textContent = "Remove";
+          rm.disabled = caseBusy;
+          rm.addEventListener("click", () => setCase(colour, false));
+          main.append(rm);
+        } else if (!isCase(li.name)) {
+          const d = document.createElement("p");
+          d.className = "line-desc";
+          d.textContent = PHONE_BLURB;
+          main.append(d);
+        }
+        row.append(pic, main);
+        return { row, colour };
+      }
+
+      function render(s) {
+        session = s;
+        const t = s.total || {};
+        $("[data-amount]").textContent = money(t.total) || " ";
+
+        const inCart = new Set();
+        $("[data-lines]").replaceChildren(
+          ...(s.lineItems || []).map((li) => {
+            const { row, colour } = lineRow(li);
+            if (colour) inCart.add(colour);
+            return row;
+          }),
+        );
+        cart = inCart;
+        document.querySelectorAll("[data-rec]").forEach((el) => { el.hidden = inCart.has(el.dataset.rec); });
+        $("[data-upsell]").hidden = inCart.size === CASES_COUNT;
+        document.querySelectorAll("[data-rec-add]").forEach((b) => (b.disabled = caseBusy));
+
+        $("[data-totals]").hidden = false;
+        $("[data-subtotal]").textContent = money(t.subtotal);
+        const opt = s.shipping && s.shipping.shippingOption;
+        // A gift card swaps shipping for a $1 "Processing fee" rate: the row
+        // takes the rate's name, with no carrier line under it.
+        const isFee = !!(opt && /processing fee/i.test(opt.displayName || ""));
+        $("[data-ship-label]").textContent = isFee ? (opt.displayName || "Processing fee") : "Shipping";
+        $("[data-ship-name]").hidden = isFee;
+        if (opt && opt.displayName && !isFee) $("[data-ship-name]").textContent = opt.displayName;
+        $("[data-shipping]").textContent = money(t.shippingRate) || "–";
+        // Tax only means something once Stripe has an address to work from.
+        const taxText = money(t.taxExclusive);
+        const taxEl = $("[data-tax]");
+        const haveTax = !!(s.shippingAddress && taxText);
+        taxEl.textContent = haveTax ? taxText : "Enter address to calculate";
+        taxEl.classList.toggle("muted", !haveTax);
+
+        const promo = (s.discountAmounts || []).find((d) => d.promotionCode);
+        const discount = (s.discountAmounts || []).length > 0 || (minor(t.discount) || 0) > 0;
+        // A promotion code shows its amount on its own row (Stripe's layout);
+        // the plain "Discount" row is only for a discount without a code.
+        $("[data-discount-row]").hidden = !discount || !!promo;
+        if (promo) {
+          $("[data-promo-amount]").textContent = `−${money(promo.amount)}`;
+        }
+        if (discount) {
+          $("[data-discount]").textContent = `−${money(t.discount)}`;
+          $("[data-discount-name]").textContent = (promo && (promo.displayName || promo.promotionCode)) || "Discount";
+        }
+        const fieldOpen = !$("[data-promo-field]").hidden;
+        if (promo) {
+          $("[data-promo-field]").hidden = true;
+          $("[data-promo-code]").textContent = promo.promotionCode;
+        }
+        $("[data-promo-applied]").hidden = !promo;
+        $("[data-promo-open]").hidden = !!promo || (fieldOpen && !promo);
+        $("[data-total]").textContent = money(t.total);
+        setPayState();
+      }
+
+      checkout.on("change", render);
+
+      let actions;
+      try {
+        const loaded = await checkout.loadActions();
+        if (loaded.type === "error") throw new Error(loaded.error && loaded.error.message);
+        actions = loaded.actions;
+      } catch {
+        return fail("checkout couldn't load. try again in a minute.");
+      }
+      render(actions.getSession());
+      show("form");
+
+      // ---- One update at a time. Stripe recalculates tax (and the totals) on
+      // every session update -- new address, cases, promo code -- but two
+      // updates at once can be refused, and a refused one would leave the tax
+      // from before. So address, case and promo updates queue up behind each
+      // other, and Pay waits for the queue.
+      let stripeQueue = Promise.resolve();
+      const inQueue = (fn) => {
+        const p = stripeQueue.then(fn, fn);
+        stripeQueue = p.then(() => {}, () => {});
+        return p;
+      };
+
+      // ---- Tax as soon as the address is in. The Shipping Address Element only
+      // hands its address to the session on confirm, so until Pay the summary
+      // would say "Enter address to calculate". Stripe's hosted page updates as
+      // soon as the address is filled in; do the same, through offline-payments
+      // (POST /checkout/session/address): Stripe.js's own updateShippingAddress()
+      // can't be used while the Element is mounted -- confirm() then refuses to
+      // charge. Sessions are created with update_shipping_details=server_only,
+      // so ONLY this sends the address; the Element still submits the phone.
+      let sentAddress = "";
+      let addressTimer = 0;
+      // The Element's value → what offline-payments takes, or null if incomplete.
+      const addressOf = (v) => {
+        v = v || {};
+        const a = v.address || {};
+        if (!(v.name && a.country && a.line1 && a.city && a.state && a.postal_code)) return null;
+        return { name: v.name, address: { line1: a.line1, line2: a.line2 || "", city: a.city, state: a.state, postal_code: a.postal_code, country: a.country } };
+      };
+      // Put an address on the session (one retry). True once it's there.
+      async function pushAddress(next) {
+        const key = JSON.stringify(next);
+        if (key === sentAddress) return true;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const r = await inQueue(() =>
+              actions.runServerUpdate(() =>
+                api("/checkout/session/address", { method: "POST", body: JSON.stringify({ session_id: sessionId, ...next }) }),
+              ),
+            );
+            if (r && r.type !== "error") { sentAddress = key; return true; }
+          } catch { /* retry */ }
+        }
+        return false;
+      }
+      // Every change to a complete address is sent (after a short pause), so
+      // the tax follows the latest one.
+      shippingEl.on("change", (e) => {
+        const next = addressOf(e && e.value);
+        if (!next || JSON.stringify(next) === sentAddress) return;
+        clearTimeout(addressTimer);
+        addressTimer = setTimeout(() => { if (!busy) pushAddress(next); }, 400);
+      });
+      // Pay. With server-only shipping, Stripe.js neither sends the address on
+      // confirm nor lets confirm() run while the address form is mounted. So
+      // Pay: (1) makes sure the latest complete address is on the session,
+      // (2) swaps the form for a summary (with "edit"), (3) confirms, passing
+      // the phone from the form. A declined card leaves the summary up; Pay
+      // again goes straight to confirm.
+      let shipLocked = null; // { phone } once the form is swapped out
+      async function addressForPay() {
+        if (shipLocked) return { ok: true };
+        clearTimeout(addressTimer);
+        const r = await shippingEl.getValue();
+        const next = r && r.complete ? addressOf(r.value) : null;
+        if (!next) return { ok: false, message: "add ur shipping address and phone number." };
+        if (!(await pushAddress(next))) return { ok: false, message: "couldn't save ur shipping address. try again." };
+        return { ok: true, next, phone: (r.value && r.value.phone) || "" };
+      }
+      function lockShipping(next, phone) {
+        const a = next.address;
+        const lines = [next.name, a.line1, a.line2, `${a.city}, ${a.state} ${a.postal_code}`, phone].filter(Boolean);
+        $("[data-ship-lines]").replaceChildren(...lines.flatMap((t, i) => (i ? [document.createElement("br"), t] : [t])));
+        shippingEl.unmount();
+        $("#shipping-element").hidden = true;
+        $("[data-ship-summary]").hidden = false;
+        shipLocked = { phone };
+      }
+      $("[data-ship-edit]").addEventListener("click", () => {
+        if (busy || !shipLocked) return;
+        shipLocked = null;
+        $("[data-ship-summary]").hidden = true;
+        $("#shipping-element").hidden = false;
+        shippingEl.mount("#shipping-element");
+      });
+
+      // ---- Cases: offline-payments sets the line items (prices from its env, never from here).
+      let caseUpdate = Promise.resolve();
+      function setCase(colour, on) {
+        const next = new Set(cart);
+        if (on) next.add(colour); else next.delete(colour);
+        $("[data-case-msg]").textContent = "";
+        caseBusy = true;
+        render(session);
+        caseUpdate = inQueue(() => actions
+          .runServerUpdate(() => api("/checkout/session/cases", { method: "POST", body: JSON.stringify({ session_id: sessionId, cases: [...next] }) })))
+          .then((r) => { if (r && r.type === "error") throw new Error(); })
+          .catch(() => { $("[data-case-msg]").textContent = "couldn't update ur order. try again."; })
+          .finally(() => { caseBusy = false; render(actions.getSession()); });
+        return caseUpdate;
+      }
+      document.querySelectorAll("[data-rec-add]").forEach((b) => b.addEventListener("click", () => setCase(b.dataset.recAdd, true)));
+      document.querySelectorAll("[data-rec-more]").forEach((b) => b.addEventListener("click", () => {
+        const open = b.closest(".rec").classList.toggle("open");
+        b.setAttribute("aria-expanded", open ? "true" : "false");
+        b.setAttribute("aria-label", open ? "show less" : "show more");
+      }));
+
+      // Gallery arrows: one card at a time; hidden when every card fits.
+      const gallery = $("[data-gallery]");
+      // The card on view is the one whose left edge is nearest the scroll
+      // position; the arrows scroll straight to the card before/after it.
+      const cards = () => [...gallery.querySelectorAll(".rec:not([hidden])")];
+      const pad = 2; // .gallery padding (room for the cards' shadow)
+      const current = () => {
+        const list = cards();
+        let best = 0;
+        list.forEach((c, i) => {
+          if (Math.abs(c.offsetLeft - pad - gallery.scrollLeft) < Math.abs(list[best].offsetLeft - pad - gallery.scrollLeft)) best = i;
+        });
+        return best;
+      };
+      let target = null; // index being scrolled to (clicks during the scroll go on from there)
+      // Close an opened description when moving to another case, so the
+      // gallery goes back to its normal height.
+      const closeAll = () => gallery.querySelectorAll(".rec.open").forEach((r) => {
+        r.classList.remove("open");
+        const b = r.querySelector("[data-rec-more]");
+        if (b) { b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-label", "show more"); }
+      });
+      const go = (delta) => {
+        const list = cards();
+        if (!list.length) return;
+        closeAll();
+        const from = target ?? current();
+        target = Math.max(0, Math.min(list.length - 1, from + delta));
+        gallery.scrollTo({ left: list[target].offsetLeft - pad });
+        syncNav();
+      };
+      const syncNav = () => {
+        const n = cards().length;
+        const i = Math.min(n - 1, target ?? current());
+        $("[data-gal-nav]").hidden = n <= 1;
+        $("[data-gal-prev]").disabled = i <= 0;
+        $("[data-gal-next]").disabled = i >= n - 1;
+        $("[data-gal-count]").textContent = n > 1 ? `${i + 1} of ${n}` : "";
+      };
+      let settle;
+      gallery.addEventListener("scroll", () => {
+        clearTimeout(settle);
+        settle = setTimeout(() => { target = null; syncNav(); }, 120);
+      }, { passive: true });
+      $("[data-gal-prev]").addEventListener("click", () => go(-1));
+      $("[data-gal-next]").addEventListener("click", () => go(1));
+      window.addEventListener("resize", syncNav);
+      checkout.on("change", () => requestAnimationFrame(syncNav));
+      requestAnimationFrame(syncNav);
+
+      // ---- Promotion code: pill → field → chip, as on Stripe's page.
+      const promoField = $("[data-promo-field]");
+      const promoInput = promoField.querySelector("input");
+      const promoApply = $("[data-promo-apply]");
+      $("[data-promo-open]").addEventListener("click", () => {
+        $("[data-promo-open]").hidden = true;
+        promoField.hidden = false;
+        promoInput.focus();
+      });
+      promoInput.addEventListener("input", () => { promoApply.disabled = !promoInput.value.trim(); $("[data-promo-msg]").textContent = ""; });
+      promoField.addEventListener("focusout", () => {
+        // Empty and left: fold back into the pill, as Stripe does.
+        setTimeout(() => {
+          if (!promoBusy && !promoField.contains(document.activeElement) && !promoInput.value.trim()) {
+            promoField.hidden = true;
+            $("[data-promo-msg]").textContent = "";
+            render(session);
+          }
+        }, 150);
+      });
+      let promoBusy = false;
+      const setPromoBusy = (on) => {
+        promoBusy = on;
+        promoApply.classList.toggle("busy", on);
+        promoField.classList.toggle("busy", on);
+        promoApply.setAttribute("aria-busy", on ? "true" : "false");
+        promoInput.readOnly = on;
+      };
+      // ---- Plan code (comes off the monthly plan, not today's total).
+      let planPromo = null; // { code, tiers, label, both }
+      // The order code Stripe has applied, if any.
+      const orderCode = () => {
+        const d = ((actions.getSession() || {}).discountAmounts || []).find((x) => x.promotionCode);
+        return d ? d.promotionCode : null;
+      };
+      const sameCode = (a, b) => !!a && !!b && a.toUpperCase() === b.toUpperCase();
+      function renderPlanPromo() {
+        $("[data-plan-promo]").hidden = !planPromo;
+        if (!planPromo) return;
+        $("[data-plan-promo-code]").textContent = planPromo.code;
+        $("[data-plan-promo-label]").textContent = planPromo.label;
+        const chosen = form.querySelector("input[name=plan]:checked");
+        $("[data-plan-promo-msg]").textContent =
+          chosen && !planPromo.tiers.includes(chosen.value)
+            ? `this code doesn't cover the ${chosen.value} plan, so it won't be used.`
+            : "";
+      }
+      // offline-payments sorts the code: { checkout, plan, code } or { message }.
+      // null if it can't be reached (then the code goes to Stripe.js as before).
+      async function checkCode(code) {
+        let out = null;
+        try {
+          const r = await actions.runServerUpdate(() =>
+            api("/checkout/session/promo", { method: "POST", body: JSON.stringify({ session_id: sessionId, code }) }).then((b) => { out = b; }),
+          );
+          if (r && r.type === "error") return null;
+        } catch { return null; }
+        return out;
+      }
+      async function applyCode(code) {
+        const c = await checkCode(code);
+        if (!c) return actions.applyPromotionCode(code);
+        if (c.plan) { planPromo = { code: c.code, tiers: c.plan.tiers, label: c.plan.label, both: !!c.checkout }; renderPlanPromo(); }
+        if (c.checkout) {
+          const r = await actions.applyPromotionCode(c.code);
+          // Stripe refused it after the server had swapped in the gift's $1
+          // rate: put shipping back (Pay would too, at /session/details).
+          if (r && r.type === "error" && c.gift) { try { await restoreShipping(); } catch {} }
+          return r;
+        }
+        if (c.plan) return { type: "success" };
+        return { type: "error", error: { message: c.message || "that code isn't valid." } };
+      }
+      // The order code is gone: if it was a gift card, shipping comes back.
+      // Never fails the caller: an older offline-payments has no such call
+      // (404), and Pay re-checks shipping anyway (/session/details).
+      const restoreShipping = async () => {
+        try {
+          await actions.runServerUpdate(() =>
+            api("/checkout/session/promo", { method: "POST", body: JSON.stringify({ session_id: sessionId, remove_order: true }) }));
+        } catch {}
+      };
+      // Take the plan code off the session (and the page).
+      async function removePlanPromo() {
+        const r = await inQueue(() => actions.runServerUpdate(() =>
+          api("/checkout/session/promo", { method: "POST", body: JSON.stringify({ session_id: sessionId, remove_plan: true }) })));
+        if (r && r.type === "error") throw new Error();
+        planPromo = null;
+        renderPlanPromo();
+      }
+      // One code that covers both the order and the plan comes off both,
+      // whichever ✕ is clicked.
+      $("[data-plan-promo-remove]").addEventListener("click", async (e) => {
+        const b = e.currentTarget;
+        if (b.disabled) return;
+        b.disabled = true;
+        b.style.opacity = ".5";
+        const alsoOrder = planPromo && planPromo.both && sameCode(orderCode(), planPromo.code);
+        try {
+          await removePlanPromo();
+          if (alsoOrder) { await inQueue(() => actions.removePromotionCode()); await inQueue(() => restoreShipping()); }
+        } catch {
+          $("[data-plan-promo-msg]").textContent = "couldn't remove that code. try again.";
+        } finally { b.disabled = false; b.style.opacity = ""; }
+      });
+      async function applyPromo() {
+        const code = promoInput.value.trim();
+        if (!code || promoBusy) return;
+        promoApply.disabled = true;
+        setPromoBusy(true);
+        let r;
+        try { r = await inQueue(() => applyCode(code)); }
+        catch { r = { type: "error", error: { message: "couldn't check that code. try again." } }; }
+        setPromoBusy(false);
+        if (r.type === "error") { $("[data-promo-msg]").textContent = r.error.message; promoApply.disabled = false; promoInput.focus(); }
+        else { promoInput.value = ""; $("[data-promo-msg]").textContent = ""; }
+      }
+      promoApply.addEventListener("click", applyPromo);
+      promoInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); applyPromo(); } });
+      $("[data-promo-remove]").addEventListener("click", async (e) => {
+        const b = e.currentTarget;
+        if (b.disabled) return;
+        b.disabled = true;
+        b.style.opacity = ".5";
+        const alsoPlan = planPromo && planPromo.both && sameCode(orderCode(), planPromo.code);
+        try {
+          await inQueue(() => actions.removePromotionCode());
+          await inQueue(() => restoreShipping());
+          if (alsoPlan) await removePlanPromo();
+        } catch {
+          $("[data-promo-msg]").textContent = "couldn't remove that code. try again.";
+        } finally { b.disabled = false; b.style.opacity = ""; }
+      });
+
+      // ---- A code in the link: dumb.co/checkout?code=GIFT7K2M9Q4X (a gift
+      // card's QR code; ?promo= works too). Applied once as the page opens,
+      // exactly as if it had been typed: a wrong or used code shows the usual
+      // message and the page carries on. The code is taken out of the address
+      // so it isn't kept in history or shared with a screenshot of the page.
+      const linkCode = String(params.get("code") || params.get("promo") || "").trim();
+      if (params.has("code") || params.has("promo")) {
+        try {
+          const u = new URL(location.href);
+          u.searchParams.delete("code");
+          u.searchParams.delete("promo");
+          history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+        } catch {}
+      }
+      if (/^[A-Za-z0-9_-]{1,64}$/.test(linkCode)) {
+        $("[data-promo-open]").hidden = true;
+        promoField.hidden = false;
+        promoInput.value = linkCode;
+        promoApply.disabled = false;
+        applyPromo();
+      }
+
+      // ---- Contact details
+      const email = form.elements.email;
+      const buyerName = form.elements.buyer_name;
+      const rowOf = (input) => input.closest(".stack-row");
+      email.addEventListener("change", async () => {
+        $("[data-contact-msg]").textContent = "";
+        rowOf(email).removeAttribute("aria-invalid");
+        if (!email.value.trim()) return;
+        const r = await actions.updateEmail(email.value.trim());
+        if (r.type === "error") {
+          rowOf(email).setAttribute("aria-invalid", "true");
+          $("[data-contact-msg]").textContent = r.error.message;
+        }
+      });
+      buyerName.addEventListener("input", () => rowOf(buyerName).removeAttribute("aria-invalid"));
+      // Stripe's Link box under the card shows as a "Save my information for
+      // faster checkout" checkbox (as on Stripe's page) once Stripe knows the
+      // email, and as a bigger "Optional" sign-up box before that. So tell
+      // Stripe the email as soon as it looks complete, not only on blur.
+      let emailTimer;
+      let sentEmail = "";
+      email.addEventListener("input", () => {
+        rowOf(email).removeAttribute("aria-invalid");
+        clearTimeout(emailTimer);
+        const v = email.value.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v) || v === sentEmail) return;
+        emailTimer = setTimeout(async () => {
+          const r = await actions.updateEmail(v);
+          if (r.type !== "error") sentEmail = v;
+        }, 400);
+      });
+      form.addEventListener("change", (e) => { if (e.target.name === "plan") { $("[data-plan-msg]").textContent = ""; renderPlanPromo(); } });
+
+      // ---- Pay
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (busy) return;
+        $("[data-pay-msg]").textContent = "";
+        $("[data-contact-msg]").textContent = "";
+
+        const plan = form.querySelector("input[name=plan]:checked");
+        let bad = null;
+        const missing = [];
+        if (!buyerName.value.trim()) { rowOf(buyerName).setAttribute("aria-invalid", "true"); missing.push("ur full name"); bad = bad || buyerName; }
+        if (!email.value.trim()) { rowOf(email).setAttribute("aria-invalid", "true"); missing.push("ur email"); bad = bad || email; }
+        if (missing.length) $("[data-contact-msg]").textContent = `enter ${missing.join(" and ")}`;
+        if (!plan) { $("[data-plan-msg]").textContent = "choose a plan"; bad = bad || form.querySelector("input[name=plan]"); }
+        if (bad) { bad.focus(); bad.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+
+        busy = true;
+        setPayState();
+        try {
+          await caseUpdate;
+          const ship = await addressForPay();
+          if (!ship.ok) {
+            $("#shipping-element").scrollIntoView({ block: "center", behavior: "smooth" });
+            throw Object.assign(new Error(ship.message), { shown: true });
+          }
+          await stripeQueue;
+          const er = await actions.updateEmail(email.value.trim());
+          if (er.type === "error") throw Object.assign(new Error(er.error.message), { shown: true });
+
+          let details = null;
+          const ur = await actions.runServerUpdate(() =>
+            api("/checkout/session/details", {
+              method: "POST",
+              body: JSON.stringify({
+                session_id: sessionId,
+                plan: plan.value,
+                buyer_name: buyerName.value,
+                why: form.elements.why.value,
+                referral: form.elements.referral.value,
+                // The note above Pay (the mockup) is the billing confirmation.
+                confirmed_billing: true,
+              }),
+            }).then((b) => { details = b; }),
+          );
+          if (ur && ur.type === "error") throw new Error("details update: " + ((ur.error && ur.error.message) || "error"));
+          // The $1 gift rate was still on without its gift code: shipping is
+          // back to normal, so the total changed. Show it before charging.
+          if (details && details.shipping_restored) {
+            throw Object.assign(new Error("ur shipping was updated. check ur total, then pay again."), { shown: true });
+          }
+
+          // Redirects to /checkout?session_id=… on success.
+          if (ship.next) lockShipping(ship.next, ship.phone);
+          $("[data-ship-edit]").disabled = true;
+          const r = await actions.confirm(shipLocked.phone ? { phoneNumber: shipLocked.phone } : {});
+          if (r.type === "error") throw Object.assign(new Error(r.error.message), { shown: true });
+        } catch (err) {
+          console.error("[checkout] pay failed:", err);
+          $("[data-pay-msg]").textContent =
+            err && err.shown && err.message ? err.message : "something went wrong, ur card hasn't been charged. try again.";
+          $("[data-ship-edit]").disabled = false;
+          busy = false;
+          setPayState();
+        }
+      });
+    }
+  })();
+  })();</script></body></html>
