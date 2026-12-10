@@ -81,6 +81,9 @@ const steps = [
   <meta name="description" content="Sign in to Google Messages on your dumbphone with the dumb.co Firefox extension." />
   <link rel="canonical" href={canonical} />
   {base !== "/" && <meta name="robots" content="noindex, nofollow" />}
+  {/* /signin (and /desktop, /desktop-signin) is a setup step customers are
+      sent to, not a page to find in Google */}
+  {base === "/" && <meta name="robots" content="noindex" />}
   <meta name="theme-color" content="#0f0f0f" />
   <link rel="icon" type="image/png" href={`${base}favicon.png`} />
   <link rel="icon" type="image/x-icon" href={`${base}favicon.ico`} />

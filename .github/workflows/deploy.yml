@@ -40,6 +40,12 @@ jobs:
           test -f dist/sitemap-index.xml
           test -f dist/robots.txt
           grep -q 'FAQPage' dist/faq.html
+          # a page listed in the sitemap must not say noindex: Search Console
+          # reports that contradiction (it did for /mobile and /quiz, Dec 2026)
+          for u in $(grep -o '<loc>[^<]*' dist/sitemap-0.xml | sed -e 's#<loc>https://dumb.co/\{0,1\}##' -e 's#^$#index#'); do
+            f="dist/$u.html"
+            if grep -q 'name="robots" content="noindex' "$f"; then echo "$f is in the sitemap but noindex"; exit 1; fi
+          done
 
       - name: Deploy
         uses: peaceiris/actions-gh-pages@v4
