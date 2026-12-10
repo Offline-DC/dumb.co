@@ -47,7 +47,9 @@ export default defineConfig({
         const path = new URL(page).pathname.replace(base, "").replace(/^\/|\.html$/g, "");
         return !hidden.has(path) && !["faqs", "phone", "setup", "support", "404", "signin", "desktop", "desktop-signin", "order", "activate", "checkout",
           // noindex pages: listing them here too would tell Google two opposite things
-          "mobile", "quiz"].includes(path);
+          "mobile", "quiz",
+          // the order confirmation: noindex, reached only from a Stripe payment
+          "thank-you"].includes(path);
       },
     }),
   ],
