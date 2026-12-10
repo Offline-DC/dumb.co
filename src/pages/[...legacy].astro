@@ -12,7 +12,7 @@ import { LEGACY_ROUTES } from "../legacy/routes";
 export function getStaticPaths() {
   return LEGACY_ROUTES.map((r) => ({ params: { legacy: r.path }, props: r }));
 }
-const { title, description, path, ssr } = Astro.props;
+const { title, description, path, ssr, sitemap } = Astro.props;
 
 /* server-rendered pages sit in CenteredLayout.tsx's frame, minus the router it needed */
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
@@ -27,6 +27,10 @@ const canonical = new URL(path, new URL(base, Astro.site ?? "https://dumb.co")).
   <meta name="description" content={description} />
   <link rel="canonical" href={canonical} />
   {base !== "/" && <meta name="robots" content="noindex, nofollow" />}
+  {/* sitemap: false pages (download and app hand-offs) are kept out of Google
+      too: they're thin, mostly rendered in the browser, and Search Console
+      was filing them under "Crawled - currently not indexed" */}
+  {base === "/" && sitemap === false && <meta name="robots" content="noindex" />}
   <link rel="icon" type="image/png" href={`${base}favicon.png`} />
   <link rel="icon" type="image/x-icon" href={`${base}favicon.ico`} />
   <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
