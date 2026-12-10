@@ -20,6 +20,19 @@
  * Stripe secret key:
  *   POST /checkout/session           → { clientSecret }    on load
  *   POST /checkout/session/cases     { session_id, cases }  "+ add" / "remove"
+ *   POST /checkout/session/promo     { session_id, code } | { session_id, remove_plan }
+ *                                    | { session_id, remove_order }
+ *        A gift card code (gift: true) also swaps the $10 shipping for a $1
+ *        "Processing fee" rate; removing the order code (remove_order) or
+ *        Pay (/session/details: shipping_restored) puts it back.
+ *        One promo field: offline-payments says whether a code is for the
+ *        order (applied with Stripe.js, as before), the plan (saved on the
+ *        session; twilio puts it on the plan subscription at delivery), or
+ *        both. If the endpoint can't be reached, the code goes straight to
+ *        Stripe.js as before, so order codes never depend on it.
+ *        A code in the link (?code=…, or ?promo=…) is applied as the page
+ *        opens, the same way: gift card QR codes point at
+ *        dumb.co/checkout?code=<CODE>.
  *   POST /checkout/session/details   { session_id, plan, referral, why,
  *                                      buyer_name, confirmed_billing, newsletter }
  *                                    just before actions.confirm()
@@ -246,6 +259,15 @@ const PHONE_IMG = img.phone;
     .promo-apply.busy .txt{display:none;}
     .promo-apply.busy .spin{display:block;}
     .promo-field.busy input{color:var(--ink-60);}
+    /* Applied code, as on Stripe's page: [tag CODE x] ... -$19.99 */
+    .promo-applied-row{display:flex; justify-content:space-between; align-items:center; gap:12px; font-size:14px;}
+    .promo-applied-row .val{white-space:nowrap; color:var(--ink-90);}
+    /* Plan code row: [tag CODE x] ... "1st month of ur plan free" (may wrap, right-aligned). */
+    .promo-applied-row .plan-promo-label{white-space:normal; text-align:right;}
+    /* the chip keeps the code on one line; the description beside it wraps */
+    .promo-applied-row .promo-chip{flex:none; white-space:nowrap;}
+    .promo-tag{width:14px; height:14px; flex:none; color:var(--ink-65);}
+    .promo-code{font-weight:600; text-transform:uppercase; letter-spacing:.02em;}
     .promo-chip{display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border-radius:6px; background:var(--ink-05); font-size:13px; font-weight:500;}
     .promo-chip button{background:none; border:0; padding:0; width:16px; height:16px; cursor:pointer; display:inline-flex;}
     .promo-chip button img{width:16px; height:16px;}
@@ -441,13 +463,16 @@ const PHONE_IMG = img.phone;
                 <button class="promo-apply" type="button" data-promo-apply disabled><span class="txt">Apply</span><span class="spin" aria-hidden="true"></span></button>
               </div>
               <div data-promo-applied hidden>
-                <span class="promo-chip"><span data-promo-code></span><button type="button" data-promo-remove aria-label="remove promotion code"><img src={iconX} alt="" width="16" height="16" /></button></span>
+                <div class="promo-applied-row">
+                  <span class="promo-chip"><svg class="promo-tag" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5v4.2c0 .4.16.78.44 1.06l6.8 6.8a1.5 1.5 0 0 0 2.12 0l4.2-4.2a1.5 1.5 0 0 0 0-2.12l-6.8-6.8A1.5 1.5 0 0 0 7.2 1H3a1.5 1.5 0 0 0-1.5 1.5Zm3 1a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z" fill="currentColor"/></svg><span class="promo-code" data-promo-code></span><button type="button" data-promo-remove aria-label="remove promotion code"><img src={iconX} alt="" width="16" height="16" /></button></span>
+                  <span class="val" data-promo-amount></span>
+                </div>
               </div>
               <p class="msg" data-promo-msg></p>
             </div>
 
             <div class="trow" data-discount-row hidden><span data-discount-name>Discount</span><span class="val" data-discount></span></div>
-            <div class="trow"><span>Shipping<span class="sub" data-ship-name>UPS Ground Shipping (7-9 business days)</span></span><span class="val" data-shipping></span></div>
+            <div class="trow"><span><span data-ship-label>Shipping</span><span class="sub" data-ship-name>UPS Ground Shipping (7-9 business days)</span></span><span class="val" data-shipping></span></div>
             <div class="trow">
               <span class="tip">Tax
                 <button class="tip-btn" type="button" aria-describedby="tax-tip"><img src={iconInfo} alt="" width="12" height="12" /></button>
@@ -456,6 +481,15 @@ const PHONE_IMG = img.phone;
               <span class="val muted" data-tax>Enter address to calculate</span>
             </div>
             <div class="trow total"><span>Total due</span><span class="val" data-total></span></div>
+            <!-- A plan code isn't taken off today's total: it comes off the monthly plan. -->
+            <div class="plan-promo" data-plan-promo hidden>
+              <div class="trow promo-applied-row">
+                <span class="promo-chip" data-plan-promo-chip><svg class="promo-tag" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5v4.2c0 .4.16.78.44 1.06l6.8 6.8a1.5 1.5 0 0 0 2.12 0l4.2-4.2a1.5 1.5 0 0 0 0-2.12l-6.8-6.8A1.5 1.5 0 0 0 7.2 1H3a1.5 1.5 0 0 0-1.5 1.5Zm3 1a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z" fill="currentColor"/></svg><span class="promo-code" data-plan-promo-code></span><button type="button" data-plan-promo-remove aria-label="remove plan code"><img src={iconX} alt="" width="16" height="16" /></button></span>
+                <span data-plan-promo-title hidden>Plan discount</span>
+                <span class="val plan-promo-label" data-plan-promo-label></span>
+              </div>
+              <p class="msg" data-plan-promo-msg></p>
+            </div>
           </div>
         </div>
 
@@ -617,7 +651,7 @@ const PHONE_IMG = img.phone;
     </main>
   </div>
 
-  <script is:inline define:vars={{ PUBLISHABLE_KEY, API_URL, DEV_ON_LIVE, PHONE_IMG, PHONE_BLURB, CASE_IMAGES }}>
+  <script is:inline define:vars={{ PUBLISHABLE_KEY, API_URL, DEV_ON_LIVE, PHONE_IMG, PHONE_BLURB, CASE_IMAGES, base }}>
   (() => {
     const $ = (sel) => document.querySelector(sel);
     const screens = document.querySelectorAll("[data-screen]");
@@ -651,7 +685,11 @@ const PHONE_IMG = img.phone;
     const params = new URLSearchParams(location.search);
     const returnedId = params.get("session_id");
     if (DEV_ON_LIVE) return fail("dev server is on the LIVE Stripe key. put the sandbox values in .env.development.local and restart npx astro dev.");
-    if (returnedId) return showResult(returnedId);
+    // Paid (or tried to): the confirmation is its own page now, dumb.co/thank-you
+    // (Figma confirmation.exe). offline-payments returns there directly; this
+    // catches sessions made before that change and a CHECKOUT_RETURN_URL that
+    // still points at /checkout. (showResult below is no longer reached.)
+    if (returnedId) return location.replace(`${base}thank-you?session_id=${encodeURIComponent(returnedId)}`);
     if (!PUBLISHABLE_KEY || typeof Stripe !== "function") return fail("checkout couldn't load. try again in a minute.");
     startCheckout();
 
@@ -722,6 +760,12 @@ const PHONE_IMG = img.phone;
       document.querySelector(".tip-btn").hidden = true;
       $("[data-total]").textContent = fmt(s.amount_total);
       document.querySelector(".trow.total span").textContent = s.status === "complete" ? "Total paid" : "Total due";
+      if (s.plan_discount) {
+        $("[data-plan-promo]").hidden = false;
+        $("[data-plan-promo-label]").textContent = s.plan_discount;
+        $("[data-plan-promo-chip]").hidden = true;
+        $("[data-plan-promo-title]").hidden = false; // no code to show after payment
+      }
     }
 
     async function showResult(id) {
@@ -928,7 +972,12 @@ const PHONE_IMG = img.phone;
         $("[data-totals]").hidden = false;
         $("[data-subtotal]").textContent = money(t.subtotal);
         const opt = s.shipping && s.shipping.shippingOption;
-        if (opt && opt.displayName) $("[data-ship-name]").textContent = opt.displayName;
+        // A gift card swaps shipping for a $1 "Processing fee" rate: the row
+        // takes the rate's name, with no carrier line under it.
+        const isFee = !!(opt && /processing fee/i.test(opt.displayName || ""));
+        $("[data-ship-label]").textContent = isFee ? (opt.displayName || "Processing fee") : "Shipping";
+        $("[data-ship-name]").hidden = isFee;
+        if (opt && opt.displayName && !isFee) $("[data-ship-name]").textContent = opt.displayName;
         $("[data-shipping]").textContent = money(t.shippingRate) || "–";
         // Tax only means something once Stripe has an address to work from.
         const taxText = money(t.taxExclusive);
@@ -939,7 +988,12 @@ const PHONE_IMG = img.phone;
 
         const promo = (s.discountAmounts || []).find((d) => d.promotionCode);
         const discount = (s.discountAmounts || []).length > 0 || (minor(t.discount) || 0) > 0;
-        $("[data-discount-row]").hidden = !discount;
+        // A promotion code shows its amount on its own row (Stripe's layout);
+        // the plain "Discount" row is only for a discount without a code.
+        $("[data-discount-row]").hidden = !discount || !!promo;
+        if (promo) {
+          $("[data-promo-amount]").textContent = `−${money(promo.amount)}`;
+        }
         if (discount) {
           $("[data-discount]").textContent = `−${money(t.discount)}`;
           $("[data-discount-name]").textContent = (promo && (promo.displayName || promo.promotionCode)) || "Discount";
@@ -1154,13 +1208,90 @@ const PHONE_IMG = img.phone;
         promoApply.setAttribute("aria-busy", on ? "true" : "false");
         promoInput.readOnly = on;
       };
+      // ---- Plan code (comes off the monthly plan, not today's total).
+      let planPromo = null; // { code, tiers, label, both }
+      // The order code Stripe has applied, if any.
+      const orderCode = () => {
+        const d = ((actions.getSession() || {}).discountAmounts || []).find((x) => x.promotionCode);
+        return d ? d.promotionCode : null;
+      };
+      const sameCode = (a, b) => !!a && !!b && a.toUpperCase() === b.toUpperCase();
+      function renderPlanPromo() {
+        $("[data-plan-promo]").hidden = !planPromo;
+        if (!planPromo) return;
+        $("[data-plan-promo-code]").textContent = planPromo.code;
+        $("[data-plan-promo-label]").textContent = planPromo.label;
+        const chosen = form.querySelector("input[name=plan]:checked");
+        $("[data-plan-promo-msg]").textContent =
+          chosen && !planPromo.tiers.includes(chosen.value)
+            ? `this code doesn't cover the ${chosen.value} plan, so it won't be used.`
+            : "";
+      }
+      // offline-payments sorts the code: { checkout, plan, code } or { message }.
+      // null if it can't be reached (then the code goes to Stripe.js as before).
+      async function checkCode(code) {
+        let out = null;
+        try {
+          const r = await actions.runServerUpdate(() =>
+            api("/checkout/session/promo", { method: "POST", body: JSON.stringify({ session_id: sessionId, code }) }).then((b) => { out = b; }),
+          );
+          if (r && r.type === "error") return null;
+        } catch { return null; }
+        return out;
+      }
+      async function applyCode(code) {
+        const c = await checkCode(code);
+        if (!c) return actions.applyPromotionCode(code);
+        if (c.plan) { planPromo = { code: c.code, tiers: c.plan.tiers, label: c.plan.label, both: !!c.checkout }; renderPlanPromo(); }
+        if (c.checkout) {
+          const r = await actions.applyPromotionCode(c.code);
+          // Stripe refused it after the server had swapped in the gift's $1
+          // rate: put shipping back (Pay would too, at /session/details).
+          if (r && r.type === "error" && c.gift) { try { await restoreShipping(); } catch {} }
+          return r;
+        }
+        if (c.plan) return { type: "success" };
+        return { type: "error", error: { message: c.message || "that code isn't valid." } };
+      }
+      // The order code is gone: if it was a gift card, shipping comes back.
+      // Never fails the caller: an older offline-payments has no such call
+      // (404), and Pay re-checks shipping anyway (/session/details).
+      const restoreShipping = async () => {
+        try {
+          await actions.runServerUpdate(() =>
+            api("/checkout/session/promo", { method: "POST", body: JSON.stringify({ session_id: sessionId, remove_order: true }) }));
+        } catch {}
+      };
+      // Take the plan code off the session (and the page).
+      async function removePlanPromo() {
+        const r = await inQueue(() => actions.runServerUpdate(() =>
+          api("/checkout/session/promo", { method: "POST", body: JSON.stringify({ session_id: sessionId, remove_plan: true }) })));
+        if (r && r.type === "error") throw new Error();
+        planPromo = null;
+        renderPlanPromo();
+      }
+      // One code that covers both the order and the plan comes off both,
+      // whichever ✕ is clicked.
+      $("[data-plan-promo-remove]").addEventListener("click", async (e) => {
+        const b = e.currentTarget;
+        if (b.disabled) return;
+        b.disabled = true;
+        b.style.opacity = ".5";
+        const alsoOrder = planPromo && planPromo.both && sameCode(orderCode(), planPromo.code);
+        try {
+          await removePlanPromo();
+          if (alsoOrder) { await inQueue(() => actions.removePromotionCode()); await inQueue(() => restoreShipping()); }
+        } catch {
+          $("[data-plan-promo-msg]").textContent = "couldn't remove that code. try again.";
+        } finally { b.disabled = false; b.style.opacity = ""; }
+      });
       async function applyPromo() {
         const code = promoInput.value.trim();
         if (!code || promoBusy) return;
         promoApply.disabled = true;
         setPromoBusy(true);
         let r;
-        try { r = await inQueue(() => actions.applyPromotionCode(code)); }
+        try { r = await inQueue(() => applyCode(code)); }
         catch { r = { type: "error", error: { message: "couldn't check that code. try again." } }; }
         setPromoBusy(false);
         if (r.type === "error") { $("[data-promo-msg]").textContent = r.error.message; promoApply.disabled = false; promoInput.focus(); }
@@ -1173,8 +1304,37 @@ const PHONE_IMG = img.phone;
         if (b.disabled) return;
         b.disabled = true;
         b.style.opacity = ".5";
-        try { await inQueue(() => actions.removePromotionCode()); } finally { b.disabled = false; b.style.opacity = ""; }
+        const alsoPlan = planPromo && planPromo.both && sameCode(orderCode(), planPromo.code);
+        try {
+          await inQueue(() => actions.removePromotionCode());
+          await inQueue(() => restoreShipping());
+          if (alsoPlan) await removePlanPromo();
+        } catch {
+          $("[data-promo-msg]").textContent = "couldn't remove that code. try again.";
+        } finally { b.disabled = false; b.style.opacity = ""; }
       });
+
+      // ---- A code in the link: dumb.co/checkout?code=GIFT7K2M9Q4X (a gift
+      // card's QR code; ?promo= works too). Applied once as the page opens,
+      // exactly as if it had been typed: a wrong or used code shows the usual
+      // message and the page carries on. The code is taken out of the address
+      // so it isn't kept in history or shared with a screenshot of the page.
+      const linkCode = String(params.get("code") || params.get("promo") || "").trim();
+      if (params.has("code") || params.has("promo")) {
+        try {
+          const u = new URL(location.href);
+          u.searchParams.delete("code");
+          u.searchParams.delete("promo");
+          history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+        } catch {}
+      }
+      if (/^[A-Za-z0-9_-]{1,64}$/.test(linkCode)) {
+        $("[data-promo-open]").hidden = true;
+        promoField.hidden = false;
+        promoInput.value = linkCode;
+        promoApply.disabled = false;
+        applyPromo();
+      }
 
       // ---- Contact details
       const email = form.elements.email;
@@ -1207,7 +1367,7 @@ const PHONE_IMG = img.phone;
           if (r.type !== "error") sentEmail = v;
         }, 400);
       });
-      form.addEventListener("change", (e) => { if (e.target.name === "plan") $("[data-plan-msg]").textContent = ""; });
+      form.addEventListener("change", (e) => { if (e.target.name === "plan") { $("[data-plan-msg]").textContent = ""; renderPlanPromo(); } });
 
       // ---- Pay
       form.addEventListener("submit", async (e) => {
@@ -1238,6 +1398,7 @@ const PHONE_IMG = img.phone;
           const er = await actions.updateEmail(email.value.trim());
           if (er.type === "error") throw Object.assign(new Error(er.error.message), { shown: true });
 
+          let details = null;
           const ur = await actions.runServerUpdate(() =>
             api("/checkout/session/details", {
               method: "POST",
@@ -1250,9 +1411,14 @@ const PHONE_IMG = img.phone;
                 // The note above Pay (the mockup) is the billing confirmation.
                 confirmed_billing: true,
               }),
-            }),
+            }).then((b) => { details = b; }),
           );
           if (ur && ur.type === "error") throw new Error("details update: " + ((ur.error && ur.error.message) || "error"));
+          // The $1 gift rate was still on without its gift code: shipping is
+          // back to normal, so the total changed. Show it before charging.
+          if (details && details.shipping_restored) {
+            throw Object.assign(new Error("ur shipping was updated. check ur total, then pay again."), { shown: true });
+          }
 
           // Redirects to /checkout?session_id=… on success.
           if (ship.next) lockShipping(ship.next, ship.phone);

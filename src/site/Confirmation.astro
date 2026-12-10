@@ -1,0 +1,83 @@
+---
+/**
+ * The order confirmation, shown in the site's .exe window (confirmation.exe)
+ * at dumb.co/thank-you?session_id=cs_… -- where Stripe sends the buyer after
+ * paying on dumb.co/checkout. Figma: dumb-product-design,
+ * "dumb.co/confirmation" desktop (5708:13159) and mobile (5708:13292).
+ *
+ * It asks offline-payments (GET /checkout/session/status) whether the session
+ * was paid, then shows one of:
+ *   paid        the design: check, "thank u!", the email/delivery line
+ *   processing  complete but not paid yet (a delayed payment method)
+ *   unpaid      not completed: link back to the checkout
+ *   error       the status couldn't be read
+ * No customer data on the page. Styles: styles/30_confirm.css.
+ *
+ * Motion (Figma, 3s once): the circle settles from 1.2x, the check is drawn
+ * left to right, then the heading and the line fade up 16px. The check is the
+ * design's own outlined SVG, so it's revealed with a clip, not a stroke trim.
+ */
+import checkSvg from "./assets/checkout/confirmation-check.svg?url";
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const API_URL = (import.meta.env.VITE_PAYMENT_API_URL || "https://offline-payments-cf16686ef076.herokuapp.com").replace(/\/$/, "");
+---
+<div class="cf" aria-live="polite">
+  <section class="cf-feedback" data-cf="paid" hidden>
+    <div class="cf-icon" aria-hidden="true"><div class="cf-check"><img src={checkSvg} alt="" width="36.5" height="26.5" /></div></div>
+    <div class="cf-txt">
+      <h1>thank u!</h1>
+      <p class="cf-line">we’ve sent u an email with the order details. u’ll receive ur order in 6-10 business days.</p>
+    </div>
+  </section>
+  <section class="cf-feedback" data-cf="processing" hidden>
+    <div class="cf-txt">
+      <h1>almost there</h1>
+      <p class="cf-line">ur payment is processing. we’ll email u as soon as it goes through.</p>
+    </div>
+  </section>
+  <section class="cf-feedback" data-cf="unpaid" hidden>
+    <div class="cf-txt">
+      <h1>not paid yet</h1>
+      <p class="cf-line">ur payment didn’t go through, so ur card hasn’t been charged. <a href={`${base}checkout`}>try again</a></p>
+    </div>
+  </section>
+  <section class="cf-feedback" data-cf="error" hidden>
+    <div class="cf-txt">
+      <h1>hmm</h1>
+      <p class="cf-line">we couldn’t check ur payment. if u were charged, ur receipt is in ur email.</p>
+    </div>
+  </section>
+</div>
+<script is:inline define:vars={{ API_URL }}>
+(function () {
+  var show = function (state) {
+    var el = document.querySelector('[data-cf="' + state + '"]');
+    if (!el) return;
+    el.classList.add("go"); // the motion starts as it appears
+    el.hidden = false;
+  };
+  // The session ID is read once, kept for this tab (so a reload still
+  // works) and taken out of the address, so moving on to /shop etc. doesn't
+  // carry it along (site.js keeps the address's ?query when it routes).
+  var KEY = "dc-confirmation-session";
+  var params = new URLSearchParams(location.search);
+  var id = params.get("session_id") || "";
+  if (id) {
+    try { sessionStorage.setItem(KEY, id); } catch (e) {}
+    params.delete("session_id");
+    var rest = params.toString();
+    try { history.replaceState(history.state, "", location.pathname + (rest ? "?" + rest : "") + location.hash); } catch (e) {}
+  } else {
+    try { id = sessionStorage.getItem(KEY) || ""; } catch (e) {}
+  }
+  if (!/^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(id)) return show("error");
+  fetch(API_URL + "/checkout/session/status?session_id=" + encodeURIComponent(id))
+    .then(function (r) { if (!r.ok) throw new Error("http_" + r.status); return r.json(); })
+    .then(function (s) {
+      if (s.status === "complete" && s.payment_status === "paid") show("paid");
+      else if (s.status === "complete") show("processing");
+      else show("unpaid");
+    })
+    .catch(function () { show("error"); });
+})();
+</script>

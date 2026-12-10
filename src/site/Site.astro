@@ -18,6 +18,7 @@ import { lines } from "./lib/html";
 import { NAV, EXE, BLEED, type SectionKey } from "./nav";
 import Section from "./Section.astro";
 import Analytics from "./Analytics.astro";
+import Confirmation from "./Confirmation.astro";
 /* public/fonts.css, inlined: as a <link> it blocked the first paint and the
    Helvetica file could only start once it had arrived (Oct 28 audit) */
 import fontsCss from "../../public/fonts.css?raw";
@@ -33,9 +34,12 @@ import "./styles/19_duck.css";
 import "./styles/22_snake.css";
 import "./styles/28_keys.css";
 import "./styles/29_responsive.css";
+import "./styles/30_confirm.css";
 
-interface Props { section?: SectionKey | null }
-const { section = null } = Astro.props;
+/* confirm: the order confirmation (/thank-you): the home desktop, with
+   confirmation.exe in the window instead of the carousel (Confirmation.astro) */
+interface Props { section?: SectionKey | null; confirm?: boolean }
+const { section = null, confirm = false } = Astro.props;
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const page = COPY.pages[section ?? "home"];
@@ -125,11 +129,11 @@ if (section === "shop") ld.push({
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{page.title}</title>
+  <title>{confirm ? "thank u - dumb.co" : page.title}</title>
   <meta name="description" content={page.description} />
   <link rel="canonical" href={canonical} />
   {/* the preview build (SITE_BASE) is a copy of dumb.co: never index it */}
-  {base !== "/" && <meta name="robots" content="noindex, nofollow" />}
+  {(base !== "/" || confirm) && <meta name="robots" content="noindex, nofollow" />}
   <link rel="icon" type="image/png" href={`${base}favicon.png`} />
   <link rel="icon" type="image/x-icon" href={`${base}favicon.ico`} />
   <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
@@ -146,7 +150,7 @@ if (section === "shop") ld.push({
   {/* at / the hero is the window's photo on a laptop, but on a phone the
       window starts closed and the handset is what shows -- don't spend the
       phone's first bytes on a photo it isn't drawing */}
-  {section
+  {section || confirm
     ? <link rel="preload" as="image" href={section === "shop" ? A.shopPhotos[0] : A.logo} fetchpriority="high" />
     : <link rel="preload" as="image" href={A.heroesAvif[0]} type="image/avif" media="(min-width: 761px)" fetchpriority="high" />}
   {/* ...and on a phone, the handset IS the home page, and the menu waits for
@@ -173,7 +177,8 @@ if (section === "shop") ld.push({
   {COPY.site.share_image_alt && <meta name="twitter:image:alt" content={COPY.site.share_image_alt} />}
   <script type="application/ld+json" set:html={JSON.stringify(ld.length === 1 ? ld[0] : ld).replace(/</g, "\\u003c")} />
 
-  <Analytics />
+  {/* not on the confirmation: its address carries the Stripe session ID */}
+  {!confirm && <Analytics />}
 </head>
 <body>
   <div id="app">
@@ -205,7 +210,7 @@ if (section === "shop") ld.push({
             section's own heading is the h1 (one h1 per page, about that page).
             The other sections' headings are h2s in their <template>s, and
             site.js (pageHeading) keeps it one h1 when moving in place */}
-        {home.headline && (section
+        {home.headline && (section || confirm
           ? <div class="home-h1" data-page-h="div" set:html={lines(home.headline)} />
           : <h1 class="home-h1" data-page-h="div" set:html={lines(home.headline)} />)}
         {home.body && <p>{home.body}</p>}
@@ -223,9 +228,9 @@ if (section === "shop") ld.push({
     </div>
 
     <!-- the .exe window: flipoff.exe's carousel at /, the section at /shop etc. -->
-    <div id="winmodal" class={section ? "sectionmode" : undefined}>
+    <div id="winmodal" class={section ? "sectionmode" : confirm ? "confirmmode" : undefined}>
       <div class="wm-bar" id="wm-drag">
-        <span>{EXE[section ?? "home"]}</span>
+        <span>{confirm ? "confirmation.exe" : EXE[section ?? "home"]}</span>
         <span class="wm-x" onclick="collapseModal()">×</span>
       </div>
       <div class="wm-body" id="wm-body">
@@ -240,7 +245,7 @@ if (section === "shop") ld.push({
               source once the page has loaded (heroRelease), so it is there
               by the time anyone opens the carousel. */}
           <picture>
-            {section
+            {section || confirm
               ? <source data-hold srcset={BLANK_GIF} />
               : <source data-hold media="(max-width: 760px)" srcset={BLANK_GIF} />}
             <source id="wm-avif" type="image/avif" srcset={A.heroesAvif[0]} />
@@ -251,7 +256,7 @@ if (section === "shop") ld.push({
         </div>
         <div id="wm-section">{section && (
           <div class={`wm-pad${BLEED.includes(section) ? " bleed" : ""}`}><Section name={section} h1 /></div>
-        )}</div>
+        )}{confirm && <Confirmation />}</div>
       </div>
       <div class="wm-resize wm-resize-br" id="wm-resize"></div>
       <div class="wm-resize wm-resize-bl" id="wm-resize-bl"></div>
