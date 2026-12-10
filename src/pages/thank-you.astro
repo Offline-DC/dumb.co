@@ -1,0 +1,9 @@
+---
+/* dumb.co/thank-you?session_id=cs_… -- the order confirmation, where Stripe
+   sends the buyer after paying on dumb.co/checkout (offline-payments'
+   return_url; checkout.astro forwards an old-style /checkout?session_id=
+   here too). The site's desktop with confirmation.exe open in the window:
+   see src/site/Confirmation.astro. */
+import Site from "../site/Site.astro";
+---
+<Site confirm />

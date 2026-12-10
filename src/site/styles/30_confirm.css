@@ -1,0 +1,36 @@
+  /* ==========================================================================
+     confirmation.exe -- the order confirmation at /thank-you (Confirmation.astro).
+     The window is the site's own; in .confirmmode its body shows the
+     confirmation instead of flipoff.exe's carousel. Opening a section or going
+     home drops .confirmmode (site.js).
+     Figma: dumb.co/confirmation, desktop 5708:13159 / mobile 5708:13292.
+     ========================================================================== */
+  #winmodal.confirmmode #wm-carousel{display:none;}
+  #winmodal.confirmmode #wm-section{display:block; background:var(--paper);}
+  #winmodal.confirmmode .wm-body{background:var(--paper);}
+
+  .cf{min-height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:24px 32px 32px; box-sizing:border-box;}
+  .cf-feedback{width:100%; max-width:326px; display:flex; flex-direction:column; align-items:center; gap:24px; text-align:center;}
+  .cf-feedback[hidden]{display:none;}
+
+  .cf-icon{width:80px; height:80px; border-radius:48px; background:#edece4; position:relative; flex:0 0 auto;}  /* primary/fill (solid) */
+  .cf-check{position:absolute; left:50%; top:50%; width:40px; height:40px; transform:translate(-50%,-50%); overflow:hidden;}
+  /* the asset at its own size, where the design puts it in its 40px box */
+  .cf-check img{position:absolute; left:1.33px; top:6.33px; width:36.5px; height:26.5px; display:block; max-width:none;}
+
+  .cf-txt{display:flex; flex-direction:column; gap:16px; width:100%;}
+  .cf-txt h1{margin:0; font-family:var(--headline); font-weight:700; font-size:52px; line-height:48.88px;
+    letter-spacing:-0.52px; color:var(--text-strong); transform:none; display:block;}
+  .cf-line{margin:0; font-family:var(--body); font-size:17px; line-height:26.35px; color:var(--text-weak);}
+  .cf-line a{color:var(--text-strong);}
+
+  @media (prefers-reduced-motion: no-preference){
+    .cf-feedback.go .cf-icon{animation:cf-settle .5s ease-out both;}
+    .cf-feedback.go .cf-check img{animation:cf-draw .75s ease-out .5s both;}
+    .cf-feedback.go h1{animation:cf-rise .5s cubic-bezier(0,0,.58,1) 1.25s both;}
+    .cf-feedback.go .cf-line{animation:cf-rise .5s cubic-bezier(0,0,.58,1) 1.5s both;}
+  }
+  @keyframes cf-settle{from{transform:scale(1.2);} to{transform:scale(1);}}
+  @keyframes cf-draw{from{clip-path:inset(0 100% 0 0);} to{clip-path:inset(0 0 0 0);}}
+  @keyframes cf-rise{from{opacity:0; transform:translateY(16px);} to{opacity:1; transform:none;}}

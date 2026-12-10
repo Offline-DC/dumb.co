@@ -263,6 +263,7 @@ const SITE = JSON.parse(document.getElementById('site-data').textContent);
     document.getElementById('egg').classList.remove('show', 'pop');
     w.classList.remove('collapsed');
 
+    w.classList.remove('confirmmode');   // leaving confirmation.exe (/thank-you)
     w.classList.add('sectionmode');
     setExeTitle(key);
     sizeForSection(SIZE[key]);
@@ -304,7 +305,7 @@ const SITE = JSON.parse(document.getElementById('site-data').textContent);
     openKey = null;
     if(typeof stopSnake === 'function') stopSnake();
     const w = winEl();
-    w.classList.remove('sectionmode');
+    w.classList.remove('sectionmode', 'confirmmode');
     setExeTitle('home');
     sectionEl().innerHTML = '';
     pageHeading(document.querySelector('#home [data-page-h]'));
@@ -959,7 +960,8 @@ function plansDrawer(){}
     let p = location.pathname;
     const parts = p.split('/');
     const last = (parts[parts.length - 1] || '').toLowerCase();
-    if(SLUG_TO_KEY[last] || /\.html?$/.test(last)) parts.pop();
+    /* thank-you: the order confirmation (Site.astro confirm), a page of its own */
+    if(SLUG_TO_KEY[last] || last === 'thank-you' || /\.html?$/.test(last)) parts.pop();
     else if(last === '' && parts.length > 2 && SLUG_TO_KEY[(parts[parts.length - 2] || '').toLowerCase()]){
       parts.pop(); parts.pop();                 // "/shop/" -- trailing slash
     }
@@ -2012,7 +2014,9 @@ function plansDrawer(){}
        see, same as desktop; closing it reveals the handset menu */
     /* true: this is the page setting itself up, not someone closing a
        section, so the address (a deep link like /press) is left alone */
-    if(isPhone() && typeof collapseModal === 'function' && !collapsed()) collapseModal(true);
+    /* ...except the order confirmation (/thank-you), which is the window */
+    if(isPhone() && typeof collapseModal === 'function' && !collapsed()
+       && !document.getElementById('winmodal').classList.contains('confirmmode')) collapseModal(true);
   })();
 
   /* ---------------- faq.exe ----------------
