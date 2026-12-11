@@ -150,6 +150,57 @@ const CASES = [
 ];
 const CASE_IMAGES = Object.fromEntries(CASES.map((c) => [c.colour, { image: c.image, swatch: c.swatch }]));
 const PHONE_IMG = img.phone;
+
+/* ---- Phones: the 4-step checkout (Figma "dumb design system" → checkout,
+   1762:5849). Spec and open questions: redesign_2026/checkout-phone-spec.md.
+   Icons and photos in src/site/assets/checkout/figma-phone/ are the frames' own. */
+import phLogo from "../site/assets/checkout/figma-phone/logo.svg?url";
+import phCheck from "../site/assets/checkout/figma-phone/check.svg?url";
+import phPlus16 from "../site/assets/checkout/figma-phone/plus-16.svg?url";
+import phPlus24 from "../site/assets/checkout/figma-phone/plus-24.svg?url";
+import phMinus24 from "../site/assets/checkout/figma-phone/minus-24.svg?url";
+import phTag from "../site/assets/checkout/figma-phone/tag-12.svg?url";
+import phClose from "../site/assets/checkout/figma-phone/close-x-12.svg?url";
+import phRadioOff from "../site/assets/checkout/figma-phone/radio-unselected-48.svg?url";
+import phRadioOn from "../site/assets/checkout/figma-phone/radio-selected-48.svg?url";
+import phChevron from "../site/assets/checkout/figma-phone/chevron-down-20.svg?url";
+import phYes from "../site/assets/checkout/figma-phone/check-green.svg?url";
+import phNo from "../site/assets/checkout/figma-phone/x-red-16.svg?url";
+import phSwYellow from "../site/assets/checkout/figma-phone/swatch-yellow.svg?url";
+import phSwYellowOn from "../site/assets/checkout/figma-phone/swatch-yellow-selected.svg?url";
+import phSwPink from "../site/assets/checkout/figma-phone/swatch-pink.svg?url";
+import phSwPinkOn from "../site/assets/checkout/figma-phone/swatch-pink-selected.svg?url";
+import phSwBlack from "../site/assets/checkout/figma-phone/swatch-black.svg?url";
+import phPhonePng from "../site/assets/checkout/figma-phone/dumbphone-2.png";
+import phCaseYellowPng from "../site/assets/checkout/figma-phone/case-eggshell-yellow.png";
+import phCaseYellowCartPng from "../site/assets/checkout/figma-phone/case-eggshell-yellow-cart.png";
+const phImg = {
+  phone: (await getImage({ src: phPhonePng, width: 128, format: "webp" })).src, // 64×80 @2x
+  caseYellow: (await getImage({ src: phCaseYellowPng, width: 160, format: "webp" })).src, // 80×70 @2x
+  caseYellowCart: (await getImage({ src: phCaseYellowCartPng, width: 128, format: "webp" })).src, // 64×56 @2x
+};
+const phIcon = { logo: phLogo, check: phCheck, plus16: phPlus16, plus24: phPlus24, minus24: phMinus24, tag: phTag, close: phClose, radioOff: phRadioOff, radioOn: phRadioOn, chevron: phChevron, yes: phYes, no: phNo };
+const PH_STEPS = ["phone", "plan", "info", "pay"];
+/* Case colours on phones: swatch (off / selected), caption, and the photos.
+   Only eggshell yellow has a Figma photo; pink and black use the Stripe
+   product photos above. soldOut: true greys out "add case" (1636:12350). */
+const PH_CASES = CASES.map((c) => ({
+  colour: c.colour,
+  label: c.colour === "yellow" ? "eggshell yellow" : c.colour,
+  soldOut: !!c.soldOut,
+  swatch: { yellow: [phSwYellow, phSwYellowOn], pink: [phSwPink, phSwPinkOn], black: [phSwBlack, phSwBlack] }[c.colour] || [phSwBlack, phSwBlack],
+  image: c.colour === "yellow" ? phImg.caseYellow : c.image,
+  cartImage: c.colour === "yellow" ? phImg.caseYellowCart : c.image,
+}));
+const PH_CASE_IMAGES = Object.fromEntries(PH_CASES.map((c) => [c.colour, c.cartImage]));
+/* Plan cards on phones: the frames' taglines (1557:1291). */
+const PH_PLAN_LINE = { dumb: "for the music streaming lovers", dumber: "our basic companion plan", dumbest: "for those ready to ditch their smartphone completely" };
+const PH_FONTS = `
+@font-face{font-family:"Helvetica Now Display";src:url("${base}fonts/HelveticaNowDisplay-Regular.woff2") format("woff2");font-weight:400;font-display:swap;}
+@font-face{font-family:"Helvetica Now Display";src:url("${base}fonts/HelveticaNowDisplay-Medium.woff2") format("woff2");font-weight:500;font-display:swap;}
+@font-face{font-family:"Helvetica Now Display";src:url("${base}fonts/HelveticaNowDisplay-Bold.woff2") format("woff2");font-weight:700;font-display:swap;}
+@font-face{font-family:"Helvetica Now Display";src:url("${base}fonts/HelveticaNowDisplay-ExtraBold.woff2") format("woff2");font-weight:800;font-display:swap;}
+@font-face{font-family:"Cheltenham";src:url("${base}fonts/Cheltenham-BoldExtraCondensed.woff2") format("woff2");font-weight:700;font-display:swap;}`;
 ---
 <!doctype html>
 <html lang="en">
@@ -371,6 +422,7 @@ const PHONE_IMG = img.phone;
     .compare td.mark img{display:inline-block; vertical-align:middle;}
     .compare td.mark img.ok{width:14px; height:10px;}
     .compare td.mark img.no{width:16px; height:16px;}
+    .compare td.mark img.ph-mark{display:none;} /* the phone set: shown only in the phone steps */
     .see-plans{margin-top:24px; font-size:12px; line-height:15.6px; color:var(--ink-65);}
     .see-plans a{color:var(--link); text-decoration:underline; text-underline-offset:2px;}
 
@@ -438,16 +490,307 @@ const PHONE_IMG = img.phone;
       .see-plans{line-height:28px;}
       .see-plans a{padding:8px 0;}
     }
+
+    /* ======================================================================
+       Phones (≤600px): the 4-step checkout from Figma ("dumb design system"
+       → checkout, 1762:5849; 390px frames). Same page, same Stripe
+       Elements, same calls to offline-payments: body[data-ph-step] picks
+       what each step shows. Stripe's iframes are never moved, only shown and
+       hidden (moving one reloads it). Wider screens never get data-ph-step,
+       so everything above stays as it was.
+       ====================================================================== */
+    .ph-head, .ph-bar{display:none;}
+    body:not([data-ph-step]) .ph-only{display:none !important;} /* phone-only parts keep their own layout when shown */
+    .ph-compare-body, .ph-compare-inner{display:contents;} /* desktop: plain table */
+
+    @media (max-width:600px){
+      /* Figma tokens */
+      body[data-ph-step]{
+        --ph-bg:#fffef5; --ph-strong:#14140c; --ph-weak:#575757; --ph-fill:#14140c14; --ph-divider:#14140c1a;
+        --ph-stroke:#e8e8e7; --ph-stroke-strong:#898985; --ph-pink-fill:#ff7df240; --ph-pink:#ff7df2;
+        --ph-sunscreen:#faf594; --ph-dark:#0f0f0f; --ph-on-dark:#fafaf0; --ph-link:#5e5a03;
+        --ph-body:"Helvetica Now Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+        --ph-head:"Cheltenham", Georgia, serif;
+        font-family:var(--ph-body); color:var(--ph-strong); background:var(--ph-bg);
+        font-size:17px; line-height:1.5; letter-spacing:-.34px;
+      }
+      body[data-ph-step] .ph-hide, body[data-ph-step] .logo, body[data-ph-step] .logo-top{display:none !important;}
+      .ph-sr{position:absolute !important; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;}
+
+      /* What each step shows: data-ph-in="1 4" = steps 1 and 4. */
+      body[data-ph-step="1"] [data-ph-in]:not([data-ph-in~="1"]),
+      body[data-ph-step="2"] [data-ph-in]:not([data-ph-in~="2"]),
+      body[data-ph-step="3"] [data-ph-in]:not([data-ph-in~="3"]),
+      body[data-ph-step="4"] [data-ph-in]:not([data-ph-in~="4"]){display:none !important;}
+      /* Loading / error: no stepper, summary or bar */
+      body[data-ph-view-other] .ph-steps, body[data-ph-view-other] .left, body[data-ph-view-other] .ph-bar{display:none !important;}
+
+      /* Page: one column, body padding 8 / 24 / bar height */
+      body[data-ph-step] .body{display:block; min-height:0; padding-bottom:128px;}
+      body[data-ph-step] .left, body[data-ph-step] .right{display:block; max-width:none; padding:0 24px; background:transparent;}
+      body[data-ph-step] .col{max-width:none; padding:0;}
+      body[data-ph-step] .left .col{display:flex; flex-direction:column; gap:48px; padding-top:8px; position:static;}
+      body[data-ph-step] .right .col{padding-top:8px;}
+      body[data-ph-step="4"] .right .col{padding-top:48px;}
+      body[data-ph-step="1"] .right .col{padding-top:0;}
+
+      /* Nav (logo) and stepper; the stepper stays under the logo while scrolling */
+      body[data-ph-step] .ph-head{display:block; position:sticky; top:0; z-index:3; padding-top:24px; background:var(--ph-bg);}
+      .ph-logo{display:block; width:112px; height:24px; margin:0 24px 24px;} /* nav: 24px all round (top is the header padding: a margin would collapse out of the sticky box) */
+      .ph-logo img{display:block; width:100%; height:100%; object-fit:contain; object-position:left center;}
+      .ph-steps ol{display:flex; list-style:none; margin:0; padding:24px;}
+      .ph-step{position:relative; flex:1 0 0; min-width:0;}
+      /* line – circle – line: the halves outside the first and last are clear */
+      .ph-step::before, .ph-step::after{content:""; position:absolute; top:13px; height:2px; width:calc(50% - 14px); background:var(--ph-fill);}
+      .ph-step::before{left:0;} .ph-step::after{right:0;}
+      .ph-step:first-child::before, .ph-step:last-child::after{background:transparent !important;}
+      .ph-step.is-reached + .ph-step.is-reached::before, .ph-step.is-reached:has(+ .ph-step.is-reached)::after{background:#000;}
+      .ph-step button{all:unset; box-sizing:border-box; width:100%; display:flex; flex-direction:column; align-items:center; gap:4px; cursor:pointer; -webkit-tap-highlight-color:transparent;}
+      .ph-step button:disabled{cursor:default;}
+      .ph-step button:focus-visible .ph-dot{outline:2px solid var(--ph-strong); outline-offset:2px;}
+      .ph-dot{display:grid; place-content:center; width:28px; height:28px; border-radius:24px; background:var(--ph-fill); transition:background .2s;}
+      .ph-dot img{display:block; width:12px; height:12px; clip-path:inset(0 100% 0 0);}
+      .ph-step-name{font-size:14px; line-height:1.5; letter-spacing:-.28px; color:var(--ph-weak); text-align:center;}
+      .ph-step.is-reached .ph-dot{background:#000;}
+      .ph-step.is-reached .ph-dot img{clip-path:inset(0 0 0 0);}
+      /* the check draws in once, left to right, when a step is reached (Figma: 0.75s ease-out path trim) */
+      .ph-step.is-new .ph-dot img{animation:ph-draw .75s ease-out both;}
+      @keyframes ph-draw{from{clip-path:inset(0 100% 0 0);} to{clip-path:inset(0 0 0 0);}}
+      .ph-step.is-reached .ph-step-name{color:var(--ph-strong);}
+
+      /* Type */
+      .ph-h2:focus, .ph-h3:focus{outline:none;} /* focused by script on step change, for screen readers */
+      .ph-h2{font-family:var(--ph-head); font-weight:700; font-size:36px; line-height:1.5; letter-spacing:-.72px; color:var(--ph-strong); margin:0;}
+      .ph-h3{font-family:var(--ph-head); font-weight:700; font-size:28px; line-height:1.5; letter-spacing:-.56px; color:var(--ph-strong); margin:0;}
+      .ph-weak{font-size:14px; line-height:1.5; letter-spacing:-.28px; color:var(--ph-weak); margin:0;}
+      .ph-strong{font-weight:700;}
+      .ph-row{display:flex; justify-content:space-between; align-items:flex-start; gap:12px;}
+      .ph-row > :first-child{flex:1 0 0; min-width:0;}
+      .ph-price{display:inline-flex; gap:4px; white-space:nowrap;}
+      .ph-price s{color:var(--ph-weak);}
+      body[data-ph-step] .msg{font-size:14px; letter-spacing:-.28px;}
+
+      /* Cards */
+      .ph-order{display:flex; flex-direction:column; gap:8px;}
+      body[data-ph-step="4"] .ph-order{gap:24px;}
+      .ph-block{display:flex; flex-direction:column; gap:8px;}
+      .ph-order-cards{display:flex; flex-direction:column; gap:8px;}
+      .ph-card{display:flex; flex-direction:column; gap:16px; padding:16px; border-radius:16px; background:var(--ph-pink-fill);}
+      .ph-card.is-case{background:var(--ph-sunscreen);}
+      .ph-item{display:flex; align-items:center; gap:16px;}
+      .ph-item > img{flex:none; display:block; object-fit:cover;}
+      .ph-item .ph-item-text{flex:1 0 0; min-width:0; display:flex; flex-direction:column; gap:4px;}
+      .ph-indent{padding-left:80px;}
+      /* step 4: compact rows (36px thumbs, 48px indent) */
+      .ph-due{gap:12px;}
+      .ph-due .ph-item{gap:12px;}
+      .ph-due .ph-indent{padding-left:48px;}
+      .ph-thumb{flex:none; width:36px; display:grid; place-items:center;}
+      .ph-thumb img{display:block; width:36px; height:auto; object-fit:cover;}
+      .ph-divider{height:1px; border-radius:2px; background:var(--ph-divider);}
+      .ph-total{display:flex; flex-direction:column; gap:4px;}
+      .ph-total .ph-row{font-weight:700; align-items:baseline;}
+      .ph-total .ph-big{font-size:21px; letter-spacing:-.42px;}
+      .ph-badge-inline{display:inline-block; margin-top:4px; padding:4px 8px; border-radius:8px; background:var(--ph-pink); font-weight:700; font-size:14px; letter-spacing:-.28px;}
+
+      /* Quantity stepper: + n −, the number rolls (Figma: up 200ms / down 300ms ease-out) */
+      .ph-qty{display:flex; align-items:center; justify-content:space-between; gap:12px;}
+      .ph-stepper{display:flex; align-items:center; gap:4px;}
+      .ph-stepper button{display:grid; place-content:center; margin:0; padding:4px; border:0; border-radius:16px; background:none; cursor:pointer;}
+      .ph-stepper button span{display:grid; place-content:center; padding:8px; border-radius:8px; background:var(--ph-fill);}
+      .ph-stepper button img{display:block; width:24px; height:24px;}
+      .ph-stepper button:disabled{cursor:default; opacity:.38;}
+      .ph-num{position:relative; width:16px; height:25.5px; overflow:hidden; text-align:center;}
+      .ph-num span{position:absolute; left:0; right:0; top:0;}
+      .ph-num.up .old{animation:ph-out-up .2s ease-out forwards;} .ph-num.up .new{animation:ph-in-up .2s ease-out both;}
+      .ph-num.down .old{animation:ph-out-down .3s ease-out forwards;} .ph-num.down .new{animation:ph-in-down .3s ease-out both;}
+      @keyframes ph-out-up{to{transform:translateY(-24px);}} @keyframes ph-in-up{from{transform:translateY(24px);}}
+      @keyframes ph-out-down{to{transform:translateY(24px);}} @keyframes ph-in-down{from{transform:translateY(-24px);}}
+
+      /* Chips (add promotion code, add case) */
+      .ph-chip{display:inline-flex; align-items:center; justify-content:center; gap:4px; margin:0; padding:8px 12px 12px; border:0; border-radius:96px; background:var(--ph-fill); color:var(--ph-strong); font-family:var(--ph-body); font-size:14px; line-height:1.5; letter-spacing:-.28px; cursor:pointer; transition:background .12s;}
+      .ph-chip img{display:block; width:16px; height:16px;}
+      .ph-chip-wide{width:100%; padding:12px 12px 16px; font-weight:800; font-size:16px; line-height:1.4; letter-spacing:0;}
+      .ph-chip:disabled{opacity:.38; cursor:default;}
+      @media (hover:hover){ .ph-chip:hover:not(:disabled), .ph-compare-toggle:hover{background:#14140c1f;} }
+
+      /* Promotion code: chip → field + apply → tag(s) */
+      .ph-promo-box{padding:4px 0;}
+      .ph-due .ph-promo-box{padding-left:48px;}
+      .ph-promo-field{display:flex; align-items:stretch; gap:0; padding:4px; border:1px solid var(--ph-strong); border-radius:8px; background:transparent;}
+      .ph-promo-field input{flex:1; min-width:0; margin:0; padding:4px 8px 8px; border:0; outline:none; background:transparent; font-family:var(--ph-body); font-size:17px; line-height:1.5; letter-spacing:-.34px; color:var(--ph-strong);}
+      .ph-promo-field input::placeholder{color:var(--ph-weak);}
+      .ph-promo-field:focus-within{box-shadow:0 0 0 3px var(--ph-fill);}
+      .ph-apply{flex:none; min-height:44px; padding:4px 12px 8px; border:0; border-radius:4px; background:var(--ph-fill); font-family:var(--ph-body); font-weight:700; font-size:14px; letter-spacing:-.28px; color:var(--ph-strong); cursor:pointer; display:grid; place-content:center;}
+      .ph-apply:disabled{opacity:.38; cursor:default;}
+      .ph-apply .spinner{display:none; width:16px; height:16px; border-radius:50%; border:2px solid var(--ph-divider); border-top-color:var(--ph-strong); animation:spin .7s linear infinite;}
+      .ph-apply.busy{opacity:1;} .ph-apply.busy .txt{display:none;} .ph-apply.busy .spinner{display:block;}
+      .ph-tags{display:flex; flex-wrap:wrap; gap:8px; padding:12px 0;}
+      .ph-due .ph-tags{padding:4px 0;}
+      .ph-tag{display:inline-flex; align-items:center; gap:8px; padding:4px 4px 8px; border-radius:4px; background:var(--ph-fill); font-weight:700; font-size:12px; line-height:1.5; letter-spacing:-.24px;}
+      .ph-tag > img{display:block; width:12px; height:12px; margin-top:2px;}
+      .ph-tag button{position:relative; display:grid; place-content:center; margin:2px 0 0; padding:0; width:12px; height:12px; border:0; background:none; cursor:pointer;}
+      .ph-tag button::before{content:""; position:absolute; inset:-14px;} /* 40px hit area */
+      .ph-tag button img{display:block; width:12px; height:12px;}
+      .ph-tag button:disabled{opacity:.4;}
+      .ph-tag-note{display:block; margin-top:4px; font-size:14px; letter-spacing:-.28px; color:var(--ph-weak);}
+
+      /* Step 1: "add to ur order" */
+      .ph-addon{display:flex; flex-direction:column; gap:8px;}
+      .ph-addon-card{display:flex; flex-direction:column; gap:16px; padding:16px; border:1px solid var(--ph-stroke); border-radius:16px;}
+      .ph-addon-top{display:flex; align-items:flex-start; gap:16px;}
+      .ph-addon-img{flex:none; width:80px; height:70px; object-fit:cover;}
+      .ph-addon-text{flex:1 0 0; min-width:0; display:flex; flex-direction:column; gap:8px;}
+      .ph-colours{display:flex; flex-direction:column; gap:8px;}
+      .ph-swatches{display:flex;}
+      .ph-swatch{margin:0; padding:8px; border:0; background:none; cursor:pointer; line-height:0;}
+      .ph-swatch img{width:30px; height:30px;}
+      .ph-swatch .on, .ph-swatch[aria-checked="true"] .off{display:none;}
+      .ph-swatch[aria-checked="true"] .on{display:block;}
+      .ph-swatch:focus-visible{outline:2px solid var(--ph-strong); outline-offset:-2px; border-radius:50%;}
+
+      /* Step 2: plans */
+      body[data-ph-step] .group, body[data-ph-step] .compare{margin:0;}
+      body[data-ph-step] form{display:flex; flex-direction:column; gap:48px;}
+      .ph-title{display:flex; flex-direction:column; gap:8px;}
+      body[data-ph-step="2"] .ph-title{margin-bottom:-24px;} /* title → plans: 24px */
+      .ph-sub{margin:0; font-size:17px; line-height:1.5; letter-spacing:-.34px; color:var(--ph-weak);}
+      body[data-ph-step] fieldset > legend.label{position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;} /* the h2 says it */
+      body[data-ph-step] .plans{gap:12px;}
+      body[data-ph-step] .plan{position:relative; gap:12px; padding:16px; border-radius:8px; background:var(--ph-pink-fill); box-shadow:none; transition:background .15s;}
+      body[data-ph-step] .plan:hover{box-shadow:none;}
+      body[data-ph-step] .plan input{position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; border-radius:8px; cursor:pointer; box-shadow:none;}
+      body[data-ph-step] .plan:has(input:focus-visible){outline:2px solid var(--ph-strong); outline-offset:2px;}
+      body[data-ph-step] .plan:has(input:checked){background:var(--ph-pink); box-shadow:none;}
+      .ph-radio{flex:none; width:48px; height:48px; pointer-events:none;} /* 20px circle drawn in a 48px box */
+      body[data-ph-step] .ph-radio img{display:block; width:48px; height:48px;}
+      .ph-radio .on, .plan:has(input:checked) .ph-radio .off{display:none !important;}
+      .plan:has(input:checked) .ph-radio .on{display:block !important;}
+      body[data-ph-step] .plan-main{display:flex; flex-direction:column; gap:4px; pointer-events:none;}
+      body[data-ph-step] .plan-head{align-items:center; gap:8px; font-weight:400; font-size:17px; line-height:1.5; letter-spacing:-.34px; color:var(--ph-strong);}
+      body[data-ph-step] .plan-tier{flex:1 0 0; font-weight:700;}
+      body[data-ph-step] .plan-price{white-space:nowrap;}
+      body[data-ph-step] .plan-line{margin:0; font-size:14px; line-height:1.5; letter-spacing:-.28px; color:var(--ph-weak);}
+      body[data-ph-step] .plan:has(input:checked) .plan-line{color:var(--ph-strong);}
+      /* a plan code: badge on the plans it covers, "then $x/mo", no price on the right (1751:5387 / 1751:5012) */
+      body[data-ph-step] .plan.is-gift .plan-main{gap:8px;}
+      body[data-ph-step] .plan.is-gift .plan-price{display:none;}
+      body[data-ph-step] .plan.is-gift .plan-line, .ph-then{color:var(--ph-strong); font-size:14px; line-height:1.5; letter-spacing:-.28px;}
+      .ph-badge{padding:4px 8px; border-radius:8px; background:var(--ph-pink); font-weight:700; font-size:14px; line-height:1.5; letter-spacing:-.28px; white-space:nowrap;}
+      .plan:has(input:checked) .ph-badge{background:var(--ph-dark); color:var(--ph-on-dark);}
+      body[data-ph-step] [data-ph-badge][hidden], body[data-ph-step] [data-ph-then][hidden]{display:none !important;}
+
+      /* compare plans: accordion, 300ms ease-out */
+      body[data-ph-step] .compare{display:flex; flex-direction:column;}
+      .ph-compare-toggle{display:flex !important; align-items:center; justify-content:space-between; width:100%; margin:0; padding:12px 16px 16px; border:0; border-radius:16px; background:var(--ph-fill); font-family:var(--ph-body); font-size:17px; line-height:1.5; letter-spacing:-.34px; color:var(--ph-strong); text-align:left; cursor:pointer;}
+      .ph-compare-toggle img{width:20px; height:20px; transition:transform .3s ease-out;}
+      .ph-compare-toggle[aria-expanded="true"] img{transform:rotate(180deg);}
+      body[data-ph-step] .ph-compare-body{display:grid; grid-template-rows:0fr; transition:grid-template-rows .3s ease-out, margin .3s ease-out;}
+      body[data-ph-step] .ph-compare-body.open{grid-template-rows:1fr; margin-top:24px;}
+      body[data-ph-step] .ph-compare-inner{display:block; min-height:0; overflow:hidden;}
+      body[data-ph-step] .compare table{table-layout:fixed; font-size:14px; line-height:1.5; letter-spacing:-.28px;}
+      body[data-ph-step] .compare th{padding:4px 8px 20px; font-weight:700; color:var(--ph-strong); text-align:center; white-space:nowrap;}
+      body[data-ph-step] .compare th:first-child{padding:4px 0 20px; text-align:left;}
+      body[data-ph-step] .compare th:nth-child(2){width:52px;} body[data-ph-step] .compare th:nth-child(3){width:65px;} body[data-ph-step] .compare th:nth-child(4){width:72px;}
+      body[data-ph-step] .compare td{padding:0 8px 20px 0; color:var(--ph-weak); vertical-align:top;}
+      body[data-ph-step] .compare td.mark{width:auto; padding:4px; text-align:center;}
+      body[data-ph-step] .compare th + th, body[data-ph-step] .compare td + td{border-left:1px solid var(--ph-divider);}
+      body[data-ph-step] .compare td.mark img.ph-mark{display:inline-block; width:16px; height:16px;}
+      body[data-ph-step] .see-plans{margin-top:48px; font-weight:500; font-size:16px; line-height:1.1; letter-spacing:0; color:var(--ph-weak);}
+      body[data-ph-step] .see-plans a{color:var(--ph-link); text-decoration:underline; text-underline-position:from-font; padding:0;}
+
+      /* Step 3: contact, shipping, survey (pink fields, #898985 edges) */
+      body[data-ph-step="3"] form{gap:32px;}
+      body[data-ph-step="3"] .ph-title{margin-bottom:-16px;}
+      body[data-ph-step] [data-ph-order="1"]{order:1;} body[data-ph-step] [data-ph-order="2"]{order:2;}
+      body[data-ph-step] [data-ph-order="3"]{order:3;} body[data-ph-step] [data-ph-order="4"]{order:4; margin-top:-12px;} /* survey: 20px apart */
+      body[data-ph-step] .label, .ph-label{display:block; margin:0 0 8px; font-weight:400; font-size:17px; line-height:1.5; letter-spacing:-.34px; color:var(--ph-strong);}
+      body[data-ph-step] .stack{background:var(--ph-pink-fill); border:1px solid var(--ph-stroke-strong); border-radius:8px; box-shadow:none;}
+      body[data-ph-step] .stack-row{background:transparent; padding:4px 8px 8px; min-height:40px;}
+      body[data-ph-step] .stack-row + .stack-row{border-top:1px solid var(--ph-stroke-strong);}
+      body[data-ph-step] .stack-row img{display:none;}
+      body[data-ph-step] .stack-row input, body[data-ph-step] .text-input{font-family:var(--ph-body); font-size:17px; line-height:1.5; letter-spacing:-.34px; color:var(--ph-strong); padding:0;}
+      body[data-ph-step] .stack-row input::placeholder{color:var(--ph-weak);}
+      body[data-ph-step] .stack-row:focus-within{box-shadow:inset 0 0 0 1px var(--ph-strong);}
+      body[data-ph-step] .stack-row[aria-invalid="true"]{box-shadow:inset 0 0 0 1px var(--error);}
+      body[data-ph-step] .text-input{min-height:40px; padding:4px 8px 8px; background:var(--ph-pink-fill); border:1px solid var(--ph-stroke-strong); border-radius:8px; box-shadow:none;}
+      body[data-ph-step] .text-input:focus{border-color:var(--ph-strong); box-shadow:none;}
+      body[data-ph-step] .ship-label{display:none;}
+      body[data-ph-step] .ship-box{background:var(--ph-pink-fill); border:1px solid var(--ph-stroke-strong); border-radius:8px; box-shadow:none; font-size:17px; line-height:1.5;}
+
+      /* Step 4: payment method, terms */
+      body[data-ph-step] .pay-title{margin:0 0 8px; font-weight:400; font-size:17px; line-height:1.5; letter-spacing:-.34px; color:var(--ph-strong);}
+      body[data-ph-step="4"] form{gap:0;}
+      body[data-ph-step] .terms{margin:16px 0 0; padding:0; text-align:left; font-size:14px; line-height:1.5; letter-spacing:-.28px; color:rgba(26,26,26,.7);}
+      body[data-ph-step] .foot{justify-content:flex-start; gap:16px; margin-top:16px;}
+      body[data-ph-step] .pay[data-pay]{display:none;} /* the bar's button pays on phones */
+
+      /* Sticky bottom bar */
+      body[data-ph-step] .ph-bar{display:flex; align-items:center; gap:16px; position:fixed; left:0; right:0; bottom:0; z-index:4; padding:16px 32px 24px; padding-bottom:max(24px, env(safe-area-inset-bottom)); background:rgba(255,254,245,.85); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); border-top:1px solid var(--ph-stroke);}
+      body[data-ph-step="4"] .ph-bar{padding-left:24px; padding-right:24px;}
+      .ph-bar-total{flex:none; font-weight:700; font-size:21px; line-height:1.5; letter-spacing:-.42px;}
+      body[data-ph-step] .ph-bar-total[hidden]{display:none;}
+      .ph-next{flex:1 0 0; display:flex; align-items:center; justify-content:center; min-height:56px; margin:0; padding:12px 16px 16px; border:0; border-radius:96px; background:var(--ph-dark); color:var(--ph-on-dark); font-family:var(--ph-body); font-weight:800; font-size:20px; line-height:1.4; letter-spacing:0; text-transform:lowercase; white-space:nowrap; cursor:pointer; transition:filter .12s, background .2s;}
+      .ph-next.is-pay{border-radius:48px; background:var(--ph-pink); color:var(--ph-strong);}
+      @media (hover:hover){ .ph-next:hover:not(:disabled){filter:brightness(1.25);} .ph-next.is-pay:hover:not(:disabled){filter:brightness(.95);} }
+      .ph-next:disabled{opacity:.65; cursor:default;}
+      .ph-next .spinner{display:none; width:22px; height:22px; border-radius:50%; border:2px solid currentColor; border-top-color:transparent; animation:spin .8s linear infinite;}
+      .ph-next.busy .ph-next-label{display:none;}
+      .ph-next.busy .spinner{display:block;}
+    }
+
+    @media (max-width:600px) and (prefers-reduced-motion:reduce){
+      .ph-step.is-new .ph-dot img, .ph-num span{animation:none !important;}
+      .ph-compare-body, .ph-compare-toggle img{transition:none !important;}
+    }
   </style>
+  <style is:inline set:html={PH_FONTS}></style>
 </head>
-<body>
+<body data-ph-view-other>
   <div class="body">
+    <!-- Phones only (Figma "checkout" section, 1762:5849): logo + the 4-step
+         stepper. Hidden on wider screens, which keep the two columns. -->
+    <header class="ph-head" data-ph-head>
+      <a class="ph-logo" href={base} target="_blank" rel="noopener" aria-label="dumb.co home (opens in a new tab)"><img src={phIcon.logo} alt="dumb.co" width="112" height="24" /></a>
+      <nav class="ph-steps" aria-label="checkout steps">
+        <ol>
+          {PH_STEPS.map((name, i) => (
+            <li class="ph-step" data-ph-step={i + 1}>
+              <button type="button" data-ph-go={i + 1} disabled>
+                <span class="ph-dot" aria-hidden="true"><img src={phIcon.check} alt="" width="12" height="12" /></span>
+                <span class="ph-step-name">{name}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+    </header>
+
     <!-- Summary (yellow) -->
     <aside class="left" aria-label="order summary">
       <div class="col">
         <a class="logo" href={base} target="_blank" rel="noopener" aria-label="dumb.co home (opens in a new tab)"><img src={img.logo} alt="dumb.co" width="187" height="40" /></a>
 
-        <div>
+        <!-- Phones: steps 1 and 4 draw their own summary (from the same
+             Stripe session) into these; the desktop summary below is hidden. -->
+        <section class="ph-order ph-only" data-ph-in="1" aria-labelledby="ph-order-1">
+          <h2 class="ph-h2" id="ph-order-1">ur order</h2>
+          <div class="ph-order-cards" data-ph-order1></div>
+          <div class="ph-promo" data-ph-promo-slot="1"></div>
+        </section>
+        <section class="ph-order ph-only" data-ph-in="4" aria-labelledby="ph-order-4">
+          <h2 class="ph-h2" id="ph-order-4">ur order</h2>
+          <div class="ph-block">
+            <h3 class="ph-h3">phone</h3>
+            <div class="ph-card ph-due" data-ph-order4></div>
+          </div>
+          <div class="ph-block">
+            <h3 class="ph-h3">plan</h3>
+            <div class="ph-card ph-due" data-ph-plan4></div>
+          </div>
+        </section>
+
+        <div class="ph-hide">
           <p class="pay-to" data-pay-to>Pay Offline DC Inc.</p>
           <p class="amount" data-amount>&nbsp;</p>
 
@@ -480,6 +823,7 @@ const PHONE_IMG = img.phone;
               </span>
               <span class="val muted" data-tax>Enter address to calculate</span>
             </div>
+            <!-- Phones, before an address is in (step 1): one line instead of the tax row. -->
             <div class="trow total"><span>Total due</span><span class="val" data-total></span></div>
             <!-- A plan code isn't taken off today's total: it comes off the monthly plan. -->
             <div class="plan-promo" data-plan-promo hidden>
@@ -493,7 +837,7 @@ const PHONE_IMG = img.phone;
           </div>
         </div>
 
-        <section class="upsell" data-upsell hidden aria-labelledby="upsell-title">
+        <section class="upsell ph-hide" data-upsell hidden aria-labelledby="upsell-title">
           <div class="upsell-head">
             <h3 id="upsell-title">Add to your order</h3>
             <div class="gal-nav" data-gal-nav>
@@ -519,6 +863,49 @@ const PHONE_IMG = img.phone;
           <p class="rec-count" data-gal-count aria-live="polite"></p>
           <p class="msg" data-case-msg></p>
         </section>
+
+        <!-- Phones, step 1: "add to ur order" (1557:1268). Hidden while no
+             case is on sale (CASES is empty). -->
+        {PH_CASES.length > 0 && (
+          <section class="ph-addon ph-only" data-ph-in="1" data-ph-addon aria-labelledby="ph-addon-title">
+            <h3 class="ph-h3" id="ph-addon-title">add to ur order</h3>
+            <div class="ph-addon-card">
+              <div class="ph-addon-top">
+                <img class="ph-addon-img" data-ph-addon-img src={PH_CASES[0].image} alt="" width="80" height="70" />
+                <div class="ph-addon-text">
+                  <div class="ph-row"><span class="ph-strong">dumbphone 2 case</span><span>{CASE_PRICE_LABEL.replace(/\.00$/, "")}</span></div>
+                  <p class="ph-weak">{CASE_BLURB.split(". ")[0]}.</p>
+                </div>
+              </div>
+              <div class="ph-colours">
+                <div class="ph-swatches" role="radiogroup" aria-label="case colour">
+                  {PH_CASES.map((c, i) => (
+                    <button type="button" class="ph-swatch" role="radio" aria-checked={i === 0 ? "true" : "false"} aria-label={c.label + (c.soldOut ? " (out of stock)" : "")}
+                      data-ph-swatch={c.colour} data-label={c.label} data-sold-out={c.soldOut ? "1" : undefined} data-img={c.image}>
+                      <img class="off" src={c.swatch[0]} alt="" width="30" height="30" />
+                      <img class="on" src={c.swatch[1]} alt="" width="30" height="30" />
+                    </button>
+                  ))}
+                </div>
+                <p class="ph-weak" data-ph-swatch-caption aria-live="polite">{PH_CASES[0].label}{PH_CASES[0].soldOut ? " - currently out of stock" : ""}</p>
+              </div>
+              <button type="button" class="ph-chip ph-chip-wide" data-ph-add-case disabled={PH_CASES[0].soldOut}><img src={phIcon.plus16} alt="" width="16" height="16" />add case</button>
+              <p class="msg" data-ph-case-msg></p>
+            </div>
+          </section>
+        )}
+
+        <!-- Phones: the promotion code (step 1 under the order card, step 4
+             inside it). Moved between the two by the script; it only fills
+             in and presses the desktop field above, so codes work the same. -->
+        <div class="ph-promo-box ph-only" data-ph-promo data-ph-in="1 4">
+          <button type="button" class="ph-chip" data-ph-promo-open><img src={phIcon.plus16} alt="" width="16" height="16" />add promotion code</button>
+          <div class="ph-promo-field" data-ph-promo-field hidden>
+            <input type="text" placeholder="promotion code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="promotion code" data-ph-promo-input />
+            <button type="button" class="ph-apply" data-ph-promo-apply disabled><span class="txt">apply</span><span class="spinner" aria-hidden="true"></span></button>
+          </div>
+          <p class="msg" data-ph-promo-msg role="alert"></p>
+        </div>
       </div>
     </aside>
 
@@ -558,9 +945,16 @@ const PHONE_IMG = img.phone;
         </section>
 
         <form data-screen="form" hidden novalidate>
-          <h1 class="form-title">Shipping information</h1>
+          <h1 class="form-title ph-hide">Shipping information</h1>
 
-          <div class="group">
+          <!-- Phones: step titles (2 and 3) -->
+          <div class="ph-title ph-only" data-ph-in="2">
+            <h2 class="ph-h2">pick ur monthly plan</h2>
+            <p class="ph-sub" data-ph-plan-sub>billed monthly, starting 8 days after the phone is shipped. 4-month minimum.</p>
+          </div>
+          <h2 class="ph-h2 ph-title ph-only" data-ph-in="3">shipping information</h2>
+
+          <div class="group" data-ph-in="3" data-ph-order="1">
             <span class="label" id="contact-label">contact details</span>
             <div class="stack" role="group" aria-labelledby="contact-label">
               <label class="stack-row"><img src={iconPerson} alt="" width="16" height="16" /><input type="text" name="buyer_name" placeholder="Full name" autocomplete="name" maxlength="100" aria-label="full name" /></label>
@@ -574,15 +968,17 @@ const PHONE_IMG = img.phone;
                  offline-payments already saves it as metadata.newsletter. -->
           </div>
 
-          <fieldset class="group">
+          <fieldset class="group" data-ph-in="2">
             <legend class="label">choose ur monthly phone plan</legend>
             <div class="plans">
               {PLANS.map((p) => (
-                <label class="plan">
+                <label class="plan" data-ph-plan={p.tier}>
                   <input type="radio" name="plan" value={p.tier} />
+                  <span class="ph-radio ph-only" aria-hidden="true"><img class="off" src={phIcon.radioOff} alt="" width="48" height="48" /><img class="on" src={phIcon.radioOn} alt="" width="48" height="48" /></span>
                   <span class="plan-main">
-                    <span class="plan-head"><span>{p.tier}</span><span>{p.price}</span></span>
-                    <span class="plan-line">{p.line}</span>
+                    <span class="plan-head"><span class="plan-tier">{p.tier}</span><span class="ph-badge ph-only" data-ph-badge hidden></span><span class="plan-price"><span class="ph-hide">{p.price}</span><span class="ph-only">{p.price.replace("/mo", "")}</span></span></span>
+                    <span class="plan-line"><span class="ph-hide">{p.line}</span><span class="ph-only">{PH_PLAN_LINE[p.tier]}</span></span>
+                    <span class="ph-then ph-only" data-ph-then hidden>then {p.price}</span>
                   </span>
                 </label>
               ))}
@@ -590,35 +986,45 @@ const PHONE_IMG = img.phone;
             <p class="msg" data-plan-msg></p>
           </fieldset>
 
-          <div class="compare">
-            <table>
-              <thead><tr><th scope="col">compare plans</th><th scope="col">dumb</th><th scope="col">dumber</th><th scope="col">dumbest</th></tr></thead>
+          <div class="compare" data-ph-in="2">
+            <!-- Phones: an accordion (1557:1291 → 1653:19546) -->
+            <button type="button" class="ph-compare-toggle ph-only" aria-expanded="false" aria-controls="compare-table" data-ph-compare>
+              <span>compare plans</span><img src={phIcon.chevron} alt="" width="20" height="20" />
+            </button>
+            <div class="ph-compare-body" data-ph-compare-body>
+            <div class="ph-compare-inner">
+            <table id="compare-table">
+              <thead><tr><th scope="col"><span class="ph-hide">compare plans</span><span class="ph-only">feature</span></th><th scope="col">dumb</th><th scope="col">dumber</th><th scope="col">dumbest</th></tr></thead>
               <tbody>
                 {COMPARE.map(([feature, ...marks]) => (
                   <tr>
                     <td>{feature}</td>
                     {marks.map((on) => (
-                      <td class="mark">{on ? <img class="ok" src={iconCheck} alt="included" width="14" height="10" /> : <img class="no" src={iconX} alt="not included" width="16" height="16" />}</td>
+                      <td class="mark">{on
+                        ? <><img class="ok ph-hide" src={iconCheck} alt="included" width="14" height="10" /><img class="ph-only ph-mark" src={phIcon.yes} alt="included" width="16" height="16" /></>
+                        : <><img class="no ph-hide" src={iconX} alt="not included" width="16" height="16" /><img class="ph-only ph-mark" src={phIcon.no} alt="not included" width="16" height="16" /></>}</td>
                     ))}
                   </tr>
                 ))}
               </tbody>
             </table>
+            </div>
+            </div>
             <p class="see-plans">see plans at <a href={`${base}shop`} target="_blank" rel="noopener">dumb.co/shop</a>. not sure which plan? <a href={`${base}quiz`} target="_blank" rel="noopener">take the quiz</a></p>
           </div>
 
-          <div class="group">
+          <div class="group" data-ph-in="3" data-ph-order="3">
             <label class="label" for="why">why do u wanna dumb down?</label>
             <input class="text-input" id="why" type="text" name="why" maxlength="300" autocomplete="off" />
           </div>
 
-          <div class="group">
+          <div class="group" data-ph-in="3" data-ph-order="4">
             <label class="label" for="referral">how did u hear about us?</label>
             <input class="text-input" id="referral" type="text" name="referral" maxlength="300" autocomplete="off" />
           </div>
 
           <!-- No label of ours: in "condensed" mode Stripe's address form brings its own. -->
-          <div class="group">
+          <div class="group" data-ph-in="3" data-ph-order="2">
             <div class="stripe-slot" id="shipping-element"></div>
             <!-- Shown in the form's place from Pay on: Stripe requires the
                  address form gone before it charges (server-only shipping). -->
@@ -629,19 +1035,20 @@ const PHONE_IMG = img.phone;
                 <button type="button" class="ship-edit" data-ship-edit>edit</button>
               </div>
             </div>
+            <p class="msg ph-only" data-ph-ship-msg role="alert"></p>
           </div>
 
-          <h2 class="pay-title">payment method</h2>
-          <div class="stripe-slot" id="payment-element"></div>
+          <h2 class="pay-title" data-ph-in="4">payment method</h2>
+          <div class="stripe-slot" id="payment-element" data-ph-in="4"></div>
 
-          <p class="note">Today, you’re only paying for the dumbphone. Your first plan payment is due <strong>8 days after your phone ships</strong> - even if you haven’t activated it. You’ll be billed monthly after that.</p>
-          <p class="terms">By confirming your payment, you allow Offline DC Inc. to charge you for this payment and future payments in accordance with their terms.</p>
+          <p class="note ph-hide">Today, you’re only paying for the dumbphone. Your first plan payment is due <strong>8 days after your phone ships</strong> - even if you haven’t activated it. You’ll be billed monthly after that.</p>
+          <p class="terms" data-ph-in="4">By confirming your payment, you allow Offline DC Inc. to charge you for this payment and future payments in accordance with their terms.</p>
 
           <button class="pay" type="submit" data-pay disabled><span class="label-text">Pay</span><span class="spinner" aria-hidden="true"></span></button>
-          <p class="msg" data-pay-msg role="alert"></p>
+          <p class="msg" data-pay-msg role="alert" data-ph-in="4"></p>
         </form>
 
-        <footer class="foot">
+        <footer class="foot" data-ph-in="4">
           <a class="powered" href="https://stripe.com" target="_blank" rel="noopener">Powered by <img src={stripeWordmark} alt="stripe" width="33" height="16" /></a>
           <span class="sep" aria-hidden="true"></span>
           <a href="https://stripe.com/legal/consumer" target="_blank" rel="noopener">Terms</a>
@@ -649,15 +1056,32 @@ const PHONE_IMG = img.phone;
         </footer>
       </div>
     </main>
+
+    <!-- Phones: the sticky bar (continue to … / total + place order) -->
+    <div class="ph-bar" data-ph-bar>
+      <span class="ph-bar-total" data-ph-bar-total hidden></span>
+      <button type="button" class="ph-next" data-ph-next><span class="ph-next-label" data-ph-next-label>continue to plan</span><span class="spinner" aria-hidden="true"></span></button>
+    </div>
   </div>
 
-  <script is:inline define:vars={{ PUBLISHABLE_KEY, API_URL, DEV_ON_LIVE, PHONE_IMG, PHONE_BLURB, CASE_IMAGES, base }}>
+  <script is:inline define:vars={{ PUBLISHABLE_KEY, API_URL, DEV_ON_LIVE, PHONE_IMG, PHONE_BLURB, CASE_IMAGES, base, PLANS, PH_CASE_IMAGES, phImg, phIcon }}>
   (() => {
     const $ = (sel) => document.querySelector(sel);
     const screens = document.querySelectorAll("[data-screen]");
+    // Phones (≤600px) get the 4-step layout: body[data-ph-step]. Set as soon
+    // as the page runs so the loading and error screens are phone-styled too.
+    const phMq = matchMedia("(max-width:600px)");
+    let phStepNow = 1;
+    const phMode = () => {
+      if (phMq.matches) document.body.dataset.phStep = String(phStepNow);
+      else delete document.body.dataset.phStep;
+    };
+    phMq.addEventListener("change", phMode);
+    phMode();
     const show = (name) => {
       screens.forEach((s) => { s.hidden = s.dataset.screen !== name; });
       $(".body").dataset.view = name; // lets CSS reorder the columns for result screens
+      document.body.toggleAttribute("data-ph-view-other", name !== "form");
     };
     const fail = (detail) => {
       if (detail) $("[data-error-detail]").textContent = detail;
@@ -869,8 +1293,43 @@ const PHONE_IMG = img.phone;
           ".AccordionItemLabel": { fontWeight: "500", fontSize: "14px" },
         },
       };
+      // Phones: the Figma fields (pink fill, #898985 edge, 8px corners,
+      // Helvetica Now 17px, lowercase labels). Chosen once, at load.
+      const phAppearance = {
+        theme: "stripe",
+        inputs: "condensed",
+        labels: "above",
+        variables: {
+          colorPrimary: "#14140c",
+          colorBackground: "#ffdef4", // #ff7df2 at 25% on #fffef5 (primary/pink-fill on the page)
+          colorText: "#14140c",
+          colorTextSecondary: "#575757",
+          colorTextPlaceholder: "#575757",
+          colorDanger: "#df1b41",
+          fontFamily: '"Helvetica Now Display", "Helvetica Neue", Helvetica, Arial, sans-serif',
+          fontSizeBase: "17px",
+          fontWeightNormal: "400",
+          fontWeightMedium: "400",
+          fontWeightBold: "700",
+          borderRadius: "8px",
+        },
+        rules: {
+          ".Input": { border: "1px solid #898985", boxShadow: "none", letterSpacing: "-0.34px" },
+          ".Input:focus": { border: "1px solid #14140c", boxShadow: "none" },
+          ".Label": { fontSize: "17px", fontWeight: "400", color: "#14140c", textTransform: "lowercase", letterSpacing: "-0.34px" },
+          ".AccordionItem": { border: "1px solid #898985", boxShadow: "none", padding: "16px", backgroundColor: "#ffffff" },
+          ".AccordionItemLabel": { fontWeight: "400", fontSize: "17px" },
+        },
+      };
+      const onPhone = phMq.matches;
+      const phFonts = ["Regular:400", "Bold:700"].map((f) => {
+        const [file, weight] = f.split(":");
+        return { family: "Helvetica Now Display", src: `url(${new URL(`${base}fonts/HelveticaNowDisplay-${file}.woff2`, location.href).href})`, weight };
+      });
       const init = (stripe.initCheckoutElementsSdk || stripe.initCheckout).bind(stripe);
-      const checkout = init({ clientSecret, elementsOptions: { appearance, syncAddressCheckbox: "none" } });
+      const checkout = init({ clientSecret, elementsOptions: onPhone
+        ? { appearance: phAppearance, fonts: phFonts, syncAddressCheckbox: "none" }
+        : { appearance, syncAddressCheckbox: "none" } });
       
       const shippingEl = checkout.createShippingAddressElement({ fields: { phone: "always" } });
       shippingEl.mount("#shipping-element");
@@ -885,6 +1344,9 @@ const PHONE_IMG = img.phone;
       let busy = false;
       let caseBusy = false;
       let cart = new Set();
+      let cartQty = new Map(); // colour → quantity, from the session's line items
+      let phHook = null;    // phones: redraws the step summaries (set further down)
+      let phPayHook = null; // phones: mirrors Pay's state on the bar's button
 
       const setPayState = () => {
         // Not disabled while the form is incomplete: a grey button gives no
@@ -894,6 +1356,7 @@ const PHONE_IMG = img.phone;
         payBtn.classList.toggle("busy", busy);
         payBtn.setAttribute("aria-busy", busy ? "true" : "false");
         // Just "Pay", as in the mockup: the total is in the summary.
+        if (phPayHook) phPayHook();
       };
 
       // Which case a line item is (by its Stripe name), for its picture.
@@ -957,14 +1420,16 @@ const PHONE_IMG = img.phone;
         $("[data-amount]").textContent = money(t.total) || " ";
 
         const inCart = new Set();
+        const qty = new Map();
         $("[data-lines]").replaceChildren(
           ...(s.lineItems || []).map((li) => {
             const { row, colour } = lineRow(li);
-            if (colour) inCart.add(colour);
+            if (colour) { inCart.add(colour); qty.set(colour, (qty.get(colour) || 0) + (li.quantity || 1)); }
             return row;
           }),
         );
         cart = inCart;
+        cartQty = qty;
         document.querySelectorAll("[data-rec]").forEach((el) => { el.hidden = inCart.has(el.dataset.rec); });
         $("[data-upsell]").hidden = inCart.size === CASES_COUNT;
         document.querySelectorAll("[data-rec-add]").forEach((b) => (b.disabled = caseBusy));
@@ -1007,6 +1472,7 @@ const PHONE_IMG = img.phone;
         $("[data-promo-open]").hidden = !!promo || (fieldOpen && !promo);
         $("[data-total]").textContent = money(t.total);
         setPayState();
+        if (phHook) phHook(s);
       }
 
       checkout.on("change", render);
@@ -1109,15 +1575,22 @@ const PHONE_IMG = img.phone;
       });
 
       // ---- Cases: offline-payments sets the line items (prices from its env, never from here).
+      // Quantities (phones' + / − stepper): a colour is listed once per case,
+      // e.g. ["yellow", "yellow"]. The page always redraws from the session
+      // Stripe returns, so it shows whatever offline-payments really set.
       let caseUpdate = Promise.resolve();
       function setCase(colour, on) {
-        const next = new Set(cart);
-        if (on) next.add(colour); else next.delete(colour);
+        return setCaseQty(colour, on ? cartQty.get(colour) || 1 : 0);
+      }
+      function setCaseQty(colour, n) {
+        const next = new Map(cartQty);
+        if (n > 0) next.set(colour, n); else next.delete(colour);
+        const list = [...next].flatMap(([c, k]) => Array(k).fill(c));
         $("[data-case-msg]").textContent = "";
         caseBusy = true;
         render(session);
         caseUpdate = inQueue(() => actions
-          .runServerUpdate(() => api("/checkout/session/cases", { method: "POST", body: JSON.stringify({ session_id: sessionId, cases: [...next] }) })))
+          .runServerUpdate(() => api("/checkout/session/cases", { method: "POST", body: JSON.stringify({ session_id: sessionId, cases: list }) })))
           .then((r) => { if (r && r.type === "error") throw new Error(); })
           .catch(() => { $("[data-case-msg]").textContent = "couldn't update ur order. try again."; })
           .finally(() => { caseBusy = false; render(actions.getSession()); });
@@ -1369,6 +1842,436 @@ const PHONE_IMG = img.phone;
       });
       form.addEventListener("change", (e) => { if (e.target.name === "plan") { $("[data-plan-msg]").textContent = ""; renderPlanPromo(); } });
 
+      // ---- Phones: the 4-step checkout (Figma 1762:5849) ----------------
+      // Steps: 1 phone (order, promo, cases) → 2 plan → 3 info (contact,
+      // Stripe's address, the two questions) → 4 pay (summary, plan, Stripe's
+      // card form, "place order" = the form's own submit, so Pay's checks and
+      // confirm() are unchanged). Moving between steps keeps everything typed:
+      // it only shows and hides parts of the one form.
+      const phBody = document.body;
+      const phOn = () => phMq.matches;
+      let phMax = 1;               // furthest step reached
+      const phSeen = new Set([1]); // steps whose check has already drawn in
+      const PH_NEXT = ["continue to plan", "continue to info", "continue to pay", "place order"];
+      const phNext = $("[data-ph-next]");
+      const tidy = (v) => (v || "").replace(/\.00(?!\d)/g, ""); // "$20.00" → "$20", as in the frames
+      const el = (tag, cls, text) => {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text != null) n.textContent = text;
+        return n;
+      };
+      const img = (src, w, h, cls) => {
+        const i = el("img", cls);
+        i.src = src; i.alt = ""; i.width = w; if (h) i.height = h;
+        return i;
+      };
+
+      function phStepper() {
+        document.querySelectorAll(".ph-step").forEach((li) => {
+          const n = Number(li.dataset.phStep);
+          const reached = n <= phMax;
+          li.classList.toggle("is-reached", reached);
+          // the check draws in once, the first time a step is reached
+          if (reached && !phSeen.has(n)) { phSeen.add(n); li.classList.add("is-new"); }
+          const b = li.querySelector("button");
+          b.disabled = n > phMax || n === phStepNow; // completed steps can be revisited
+          if (n === phStepNow) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+          b.setAttribute("aria-label", `${PH_STEPS_NAMES[n - 1]}${n === phStepNow ? " (current step)" : n <= phMax ? " (completed, go back)" : ""}`);
+        });
+      }
+      const PH_STEPS_NAMES = ["phone", "plan", "info", "pay"];
+
+      function phSetStep(n, { fromHistory = false, initial = false } = {}) {
+        phStepNow = n;
+        phMax = Math.max(phMax, n);
+        phMode();
+        phStepper();
+        $("[data-ph-next-label]").textContent = PH_NEXT[n - 1];
+        phNext.classList.toggle("is-pay", n === 4);
+        $("[data-ph-bar-total]").hidden = n !== 4;
+        phPlacePromo();
+        if (session) phRender(session);
+        phSyncPay();
+        if (!fromHistory) history.pushState({ phStep: n }, "");
+        if (initial) return;
+        window.scrollTo(0, 0);
+        // move focus to the step's heading, for screen readers and keyboards
+        const h = [...document.querySelectorAll(".ph-h2")].find((x) => x.offsetParent);
+        if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+      }
+      history.replaceState({ ...(history.state || {}), phStep: 1 }, "");
+      window.addEventListener("popstate", (e) => {
+        const n = e.state && e.state.phStep;
+        if (n && n <= phMax && n !== phStepNow && !busy) phSetStep(n, { fromHistory: true });
+      });
+
+      // Checks before leaving a step (the same rules Pay applies at the end).
+      async function phCheck(k) {
+        if (k === 1) { await caseUpdate; return true; }
+        if (k === 2) {
+          if (form.querySelector("input[name=plan]:checked")) return true;
+          $("[data-plan-msg]").textContent = "choose a plan to continue";
+          return false;
+        }
+        if (k === 3) {
+          $("[data-contact-msg]").textContent = "";
+          $("[data-ph-ship-msg]").textContent = "";
+          const missing = [];
+          let bad = null;
+          if (!buyerName.value.trim()) { rowOf(buyerName).setAttribute("aria-invalid", "true"); missing.push("ur full name"); bad = bad || buyerName; }
+          const ev = email.value.trim();
+          if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(ev)) { rowOf(email).setAttribute("aria-invalid", "true"); missing.push(ev ? "a valid email" : "ur email"); bad = bad || email; }
+          if (missing.length) { $("[data-contact-msg]").textContent = `enter ${missing.join(" and ")}`; bad.focus(); return false; }
+          const er = await actions.updateEmail(ev);
+          if (er.type === "error") { rowOf(email).setAttribute("aria-invalid", "true"); $("[data-contact-msg]").textContent = er.error.message; return false; }
+          // the address goes on the session now, so step 4 shows the tax
+          const ship = await addressForPay();
+          if (!ship.ok) { $("[data-ph-ship-msg]").textContent = ship.message; return false; }
+          return true;
+        }
+        return true;
+      }
+      let phChecking = false;
+      async function phGo(n) {
+        if (phChecking || busy || n === phStepNow) return;
+        if (n < phStepNow) return phSetStep(n);
+        phChecking = true;
+        phNext.disabled = true;
+        phNext.classList.add("busy");
+        try {
+          for (let k = phStepNow; k < n; k++) {
+            if (!(await phCheck(k))) {
+              if (k !== phStepNow) phSetStep(k);
+              const m = [...document.querySelectorAll("[data-plan-msg],[data-contact-msg],[data-ph-ship-msg]")].find((x) => x.textContent && x.offsetParent);
+              if (m) m.scrollIntoView({ block: "center", behavior: "smooth" });
+              return;
+            }
+          }
+          phSetStep(n);
+        } finally {
+          phChecking = false;
+          phNext.classList.remove("busy");
+          phSyncPay();
+        }
+      }
+      // For Pay's own checks: show the step that holds a field it flags.
+      const phGoToStepOf = (node) => {
+        if (!phOn() || !node) return;
+        const holder = node.closest("[data-ph-in]");
+        const n = holder ? Number(holder.dataset.phIn.split(" ")[0]) : 0;
+        if (n && n !== phStepNow) phSetStep(n);
+      };
+      phStepNow = 1;
+
+      document.querySelectorAll("[data-ph-go]").forEach((b) => b.addEventListener("click", () => phGo(Number(b.dataset.phGo))));
+      phNext.addEventListener("click", () => {
+        if (phStepNow < 4) return phGo(phStepNow + 1);
+        $("[data-ph-ship-msg]").textContent = "";
+        form.requestSubmit(); // Pay
+      });
+      function phSyncPay() {
+        if (phStepNow === 4) {
+          phNext.disabled = payBtn.disabled;
+          phNext.classList.toggle("busy", payBtn.classList.contains("busy"));
+        } else if (!phChecking) {
+          phNext.disabled = !session;
+          phNext.classList.remove("busy");
+        }
+      }
+      phPayHook = phSyncPay;
+
+      // Phones' placeholders are the frames' (lowercase); wider screens keep theirs.
+      const phPlaceholders = () => {
+        buyerName.placeholder = phOn() ? "full name" : "Full name";
+        email.placeholder = phOn() ? "email" : "email@example.com";
+      };
+      phPlaceholders();
+      phMq.addEventListener("change", () => { phPlaceholders(); phPlacePromo(); if (session) phRender(session); });
+
+      // ---- compare plans: an accordion on phones
+      const phCompare = $("[data-ph-compare]");
+      phCompare.addEventListener("click", () => {
+        const open = phCompare.getAttribute("aria-expanded") !== "true";
+        phCompare.setAttribute("aria-expanded", open ? "true" : "false");
+        $("[data-ph-compare-body]").classList.toggle("open", open);
+      });
+
+      // ---- promotion code (phones): fills in and presses the desktop field,
+      // so codes go through exactly the same checks.
+      const phPromo = $("[data-ph-promo]");
+      const phPromoOpen = $("[data-ph-promo-open]");
+      const phPromoField = $("[data-ph-promo-field]");
+      const phPromoInput = $("[data-ph-promo-input]");
+      const phPromoApply = $("[data-ph-promo-apply]");
+      const phPromoMsg = $("[data-ph-promo-msg]");
+      phPromoOpen.addEventListener("click", () => { phPromoOpen.hidden = true; phPromoField.hidden = false; phPromoInput.focus(); });
+      phPromoInput.addEventListener("input", () => { phPromoApply.disabled = !phPromoInput.value.trim(); phPromoMsg.textContent = ""; });
+      phPromoField.addEventListener("focusout", () => setTimeout(() => {
+        if (!promoBusy && !phPromoField.contains(document.activeElement) && !phPromoInput.value.trim()) {
+          phPromoField.hidden = true; phPromoOpen.hidden = false; phPromoMsg.textContent = "";
+        }
+      }, 150));
+      async function phApply() {
+        const code = phPromoInput.value.trim();
+        if (!code || promoBusy) return;
+        promoInput.value = code;
+        phPromoApply.disabled = true;
+        phPromoApply.classList.add("busy");
+        phPromoInput.readOnly = true;
+        await applyPromo();
+        phPromoApply.classList.remove("busy");
+        phPromoInput.readOnly = false;
+        if ($("[data-promo-msg]").textContent) { phPromoApply.disabled = false; phPromoInput.focus(); }
+        else { phPromoInput.value = ""; phPromoField.hidden = true; phPromoOpen.hidden = false; }
+        if (session) phRender(session);
+      }
+      phPromoApply.addEventListener("click", phApply);
+      phPromoInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); phApply(); } });
+      // messages from the shared code paths show up on phones too
+      const mirror = (from, to) => new MutationObserver(() => { $(to).textContent = $(from).textContent; }).observe($(from), { childList: true, characterData: true, subtree: true });
+      mirror("[data-promo-msg]", "[data-ph-promo-msg]");
+      mirror("[data-case-msg]", "[data-ph-case-msg]");
+      // step 1: under the order card; step 4: inside it, above the total
+      function phPlacePromo() {
+        const slot = phStepNow === 4 ? $("[data-ph-promo-slot4]") : $('[data-ph-promo-slot="1"]');
+        if (slot && phPromo.parentNode !== slot) slot.append(phPromo);
+      }
+
+      // ---- cases (phones): colour swatches, add, + / −
+      const phAddon = $("[data-ph-addon]");
+      const phColour = () => { const b = document.querySelector('[data-ph-swatch][aria-checked="true"]'); return b && b.dataset.phSwatch; };
+      document.querySelectorAll("[data-ph-swatch]").forEach((b) => b.addEventListener("click", () => {
+        document.querySelectorAll("[data-ph-swatch]").forEach((x) => x.setAttribute("aria-checked", x === b ? "true" : "false"));
+        const sold = !!b.dataset.soldOut;
+        $("[data-ph-swatch-caption]").textContent = b.dataset.label + (sold ? " - currently out of stock" : "");
+        $("[data-ph-addon-img]").src = b.dataset.img;
+        if (session) phRender(session);
+      }));
+      // arrow keys move between swatches (a radio group)
+      document.querySelector(".ph-swatches")?.addEventListener("keydown", (e) => {
+        const list = [...document.querySelectorAll("[data-ph-swatch]")];
+        const i = list.indexOf(document.activeElement);
+        if (i < 0 || !["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(e.key)) return;
+        e.preventDefault();
+        const next = list[(i + (e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length];
+        next.focus(); next.click();
+      });
+      $("[data-ph-add-case]")?.addEventListener("click", () => {
+        const c = phColour();
+        if (c) setCaseQty(c, (cartQty.get(c) || 0) + 1);
+      });
+      const shownQty = new Map(); // what each stepper showed last, for the roll
+
+      // ---- drawing the summaries ------------------------------------------
+      const priceOf = (li) => {
+        const box = el("span", "ph-price");
+        const sub = minor(li.subtotal), tot = minor(li.total);
+        if (sub != null && tot != null && tot < sub) {
+          box.append(tot === 0 ? "free" : tidy(money(li.total)), el("s", null, tidy(money(li.subtotal))));
+          box.setAttribute("aria-label", `${tot === 0 ? "free" : tidy(money(li.total))}, was ${tidy(money(li.subtotal))}`);
+        } else box.append(tidy(money(li.subtotal) || money(li.total)));
+        return box;
+      };
+      const row = (label, value, cls) => {
+        const r = el("div", "ph-row" + (cls ? " " + cls : ""));
+        const a = el("span", null, label);
+        r.append(a, typeof value === "string" ? el("span", null, value) : value);
+        return r;
+      };
+      // Applied codes: one tag per code, with ✕ (the desktop remove buttons do the work)
+      function phTags(s) {
+        const order = (s.discountAmounts || []).find((d) => d.promotionCode);
+        const tags = [];
+        const tag = (code, onRemove, note) => {
+          const t = el("span", "ph-tag");
+          const x = el("button");
+          x.type = "button";
+          x.setAttribute("aria-label", `remove promotion code ${code}`);
+          x.append(img(phIcon.close, 12, 12));
+          x.addEventListener("click", onRemove);
+          t.append(img(phIcon.tag, 12, 12), el("span", null, code), x);
+          const wrap = el("div");
+          wrap.append(t);
+          if (note) wrap.append(el("span", "ph-tag-note", note));
+          return wrap;
+        };
+        if (order) tags.push(tag(order.promotionCode, () => $("[data-promo-remove]").click(),
+          planPromo && sameCode(planPromo.code, order.promotionCode) ? `${tidy(money(order.amount))} off ur order · ${planPromo.label}` : `${tidy(money(order.amount))} off ur order`));
+        if (planPromo && !(order && sameCode(planPromo.code, order.promotionCode))) tags.push(tag(planPromo.code, () => $("[data-plan-promo-remove]").click(), planPromo.label));
+        if (!tags.length) return null;
+        const box = el("div", "ph-tags ph-indent");
+        box.append(...tags);
+        return box;
+      }
+      const isCaseName = (n) => /\bcases?\b/i.test(n || "");
+      const colourOf = (n) => (/yellow/i.test(n) ? "yellow" : /pink/i.test(n) ? "pink" : /black/i.test(n) ? "black" : null);
+      const colourLabel = (c) => (c === "yellow" ? "eggshell yellow" : c);
+
+      function phRender(s) {
+        if (!phOn()) return;
+        const t = s.total || {};
+        const items = s.lineItems || [];
+        const opt = s.shipping && s.shipping.shippingOption;
+        const isFee = !!(opt && /processing fee/i.test(opt.displayName || ""));
+        const taxText = money(t.taxExclusive);
+        const haveTax = !!(s.shippingAddress && taxText);
+        const tags = () => phTags(s);
+        const anyCode = !!((s.discountAmounts || []).find((d) => d.promotionCode) || planPromo);
+        phPromo.hidden = anyCode; // the "add promotion code" button goes once a code is on
+
+        // Step 1: phone card (pink), then a yellow card per case colour
+        const cards = [];
+        const phoneLi = items.find((li) => !isCaseName(li.name));
+        const pc = el("div", "ph-card");
+        if (phoneLi) {
+          const it = el("div", "ph-item");
+          const txt = el("div", "ph-item-text");
+          const head = el("div", "ph-row");
+          head.append(el("span", "ph-strong", phoneLi.name.toLowerCase()), priceOf(phoneLi));
+          txt.append(head, el("p", "ph-weak", "dumbOS + SIM card"));
+          it.append(img(phImg.phone, 64, 80), txt);
+          pc.append(it);
+        }
+        pc.append(row(isFee ? (opt.displayName || "processing fee").toLowerCase() : "shipping", tidy(money(t.shippingRate)) || "–", "ph-indent"));
+        const tg = tags();
+        if (tg) pc.append(tg);
+        else if (haveTax) pc.append(row("taxes", tidy(taxText), "ph-indent"));
+        else pc.append(el("p", "ph-indent", "taxes will be calculated based on ur address"));
+        cards.push(pc);
+        items.filter((li) => isCaseName(li.name)).forEach((li) => {
+          const c = colourOf(li.name);
+          const q = cartQty.get(c) || li.quantity || 1;
+          const cc = el("div", "ph-card is-case");
+          const it = el("div", "ph-item");
+          const pic = img(PH_CASE_IMAGES[c] || "", 64, 56);
+          pic.style.borderRadius = "4px";
+          const head = el("div", "ph-row");
+          head.append(el("span", "ph-strong", "dumbphone 2 case"), priceOf(li));
+          const txt = el("div", "ph-item-text");
+          txt.append(head);
+          if (c && c !== "yellow") txt.append(el("p", "ph-weak", colourLabel(c)));
+          it.append(pic, txt);
+          // quantity: + n − (minus at 1 takes the case off)
+          const qr = el("div", "ph-qty ph-indent");
+          const st = el("div", "ph-stepper");
+          const btn = (icon, label, fn) => {
+            const b = el("button");
+            b.type = "button";
+            b.setAttribute("aria-label", label);
+            const f = el("span");
+            f.append(img(icon, 24, 24));
+            b.append(f);
+            b.disabled = caseBusy;
+            b.addEventListener("click", fn);
+            return b;
+          };
+          const num = el("span", "ph-num");
+          num.setAttribute("aria-live", "polite");
+          num.setAttribute("aria-label", `quantity ${q}`);
+          const before = shownQty.get(c);
+          if (before != null && before !== q) {
+            num.classList.add(q > before ? "up" : "down");
+            num.append(el("span", "old", String(before)), el("span", "new", String(q)));
+          } else num.append(el("span", null, String(q)));
+          shownQty.set(c, q);
+          st.append(
+            btn(phIcon.plus24, `add one more ${colourLabel(c)} case`, () => setCaseQty(c, q + 1)),
+            num,
+            btn(phIcon.minus24, q > 1 ? `one less ${colourLabel(c)} case` : `remove the ${colourLabel(c)} case`, () => setCaseQty(c, q - 1)),
+          );
+          qr.append(el("span", null, "quantity"), st);
+          cc.append(it, qr);
+          cards.push(cc);
+        });
+        $("[data-ph-order1]").replaceChildren(...cards);
+
+        // "add to ur order": add case off while updating or sold out
+        if (phAddon) {
+          const b = $("[data-ph-add-case]");
+          const sw = document.querySelector('[data-ph-swatch][aria-checked="true"]');
+          b.disabled = caseBusy || !!(sw && sw.dataset.soldOut);
+        }
+
+        // Step 4: the order (compact), with promo inside, then the total
+        const o4 = [];
+        items.forEach((li) => {
+          const it = el("div", "ph-item");
+          const th = el("span", "ph-thumb");
+          const c = isCaseName(li.name) ? colourOf(li.name) : null;
+          th.append(c ? img(PH_CASE_IMAGES[c] || "", 36, 32) : img(phImg.phone, 36, 45));
+          const name = c ? `case · ${colourLabel(c)}${li.quantity > 1 ? ` × ${li.quantity}` : ""}` : li.name.toLowerCase();
+          const r = el("div", "ph-row");
+          r.style.flex = "1 0 0";
+          r.append(el("span", null, name), priceOf(li));
+          it.append(th, r);
+          o4.push(it);
+        });
+        o4.push(row(isFee ? (opt.displayName || "processing fee").toLowerCase() : "shipping", tidy(money(t.shippingRate)) || "–", "ph-indent"));
+        o4.push(row("taxes", haveTax ? tidy(taxText) : "–", "ph-indent"));
+        const tg4 = tags();
+        if (tg4) o4.push(tg4);
+        const slot4 = el("div");
+        slot4.dataset.phPromoSlot4 = "";
+        o4.push(slot4);
+        o4.push(el("div", "ph-divider"));
+        const tot = el("div", "ph-total ph-indent");
+        const tr = el("div", "ph-row");
+        tr.append(el("span", null, "total due today"), el("span", "ph-big", tidy(money(t.total))));
+        tot.append(tr, el("p", "ph-weak", "one-time payment"));
+        o4.push(tot);
+        $("[data-ph-order4]").replaceChildren(...o4);
+
+        // Step 4: the plan
+        const chosen = form.querySelector("input[name=plan]:checked");
+        const p = chosen && PLANS.find((x) => x.tier === chosen.value);
+        const p4 = [];
+        if (p) {
+          p4.push(row(`${p.tier} plan`, p.price, "ph-indent"));
+          if (planPromo && planPromo.tiers.includes(p.tier)) {
+            const b = el("span", "ph-badge-inline", planPromo.label);
+            const wrap = el("div", "ph-indent");
+            wrap.append(b);
+            p4.push(wrap);
+          } else if (planPromo) {
+            p4.push(el("p", "ph-weak ph-indent", `ur code ${planPromo.code} doesn't cover the ${p.tier} plan`));
+          }
+          p4.push(row("taxes", s.shippingAddress ? "calculated by state" : "based on ur address", "ph-indent"));
+          p4.push(el("div", "ph-divider"));
+          const st = el("div", "ph-total ph-indent");
+          st.append(el("p", "ph-weak", "starting 8 days after shipping. 4-month minimum."));
+          p4.push(st);
+        } else {
+          p4.push(el("p", "ph-indent", "no plan chosen yet"));
+        }
+        $("[data-ph-plan4]").replaceChildren(...p4);
+
+        // Step 2: a plan code puts its badge on the plans it covers
+        document.querySelectorAll("[data-ph-plan]").forEach((card) => {
+          const covered = !!(planPromo && planPromo.tiers.includes(card.dataset.phPlan));
+          card.classList.toggle("is-gift", covered);
+          const badge = card.querySelector("[data-ph-badge]");
+          badge.hidden = !covered;
+          badge.textContent = covered ? planPromo.label : "";
+          card.querySelector("[data-ph-then]").hidden = !covered;
+        });
+        $("[data-ph-plan-sub]").textContent = planPromo
+          ? `ur code ${planPromo.code}: ${planPromo.label}. u'll begin to pay monthly after that, unless u cancel.`
+          : "billed monthly, starting 8 days after the phone is shipped. 4-month minimum.";
+
+        $("[data-ph-bar-total]").textContent = tidy(money(t.total));
+        phPlacePromo();
+        phSyncPay();
+      }
+      phHook = phRender;
+      const phRenderPlan = () => { if (session) phRender(session); };
+      form.addEventListener("change", (e) => { if (e.target.name === "plan") phRenderPlan(); });
+      // plan codes change outside render(): redraw after renderPlanPromo runs
+      new MutationObserver(phRenderPlan).observe($("[data-plan-promo]"), { attributes: true, attributeFilter: ["hidden"], childList: true, subtree: true, characterData: true });
+
+      phSetStep(1, { fromHistory: true, initial: true });
+      phRender(actions.getSession());
+
       // ---- Pay
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -1383,6 +2286,7 @@ const PHONE_IMG = img.phone;
         if (!email.value.trim()) { rowOf(email).setAttribute("aria-invalid", "true"); missing.push("ur email"); bad = bad || email; }
         if (missing.length) $("[data-contact-msg]").textContent = `enter ${missing.join(" and ")}`;
         if (!plan) { $("[data-plan-msg]").textContent = "choose a plan"; bad = bad || form.querySelector("input[name=plan]"); }
+        if (bad && phGoToStepOf) phGoToStepOf(bad);
         if (bad) { bad.focus(); bad.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
 
         busy = true;
@@ -1391,6 +2295,7 @@ const PHONE_IMG = img.phone;
           await caseUpdate;
           const ship = await addressForPay();
           if (!ship.ok) {
+            if (phGoToStepOf) { phGoToStepOf($("#shipping-element")); $("[data-ph-ship-msg]").textContent = ship.message; }
             $("#shipping-element").scrollIntoView({ block: "center", behavior: "smooth" });
             throw Object.assign(new Error(ship.message), { shown: true });
           }
