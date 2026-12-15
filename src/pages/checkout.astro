@@ -567,11 +567,13 @@ const PHONE_IMG = img.phone;
               <label class="stack-row"><img src={iconMail} alt="" width="16" height="16" /><input type="email" name="email" placeholder="email@example.com" autocomplete="email" aria-label="email" /></label>
             </div>
             <p class="msg" data-contact-msg></p>
-            <!-- Newsletter opt-in (mockup) left out until the Brevo API is set up (Dec 4).
-                 To bring it back: a .check.newsletter label with
-                 <input type="checkbox" name="newsletter" /> here, and
-                 newsletter: form.elements.newsletter.checked in the details call.
-                 offline-payments already saves it as metadata.newsletter. -->
+            <!-- Newsletter opt-in, unticked by default. offline-payments saves it on
+                 the session (metadata.newsletter) and forwards it with the order;
+                 twilio adds the buyer to the Brevo list once the order is recorded. -->
+            <label class="check newsletter">
+              <input type="checkbox" name="newsletter" />
+              <span>subscribe to our newsletter, the dial-up, and find out more about dumb events in ur community</span>
+            </label>
           </div>
 
           <fieldset class="group">
@@ -1410,6 +1412,7 @@ const PHONE_IMG = img.phone;
                 referral: form.elements.referral.value,
                 // The note above Pay (the mockup) is the billing confirmation.
                 confirmed_billing: true,
+                newsletter: form.elements.newsletter.checked,
               }),
             }).then((b) => { details = b; }),
           );
