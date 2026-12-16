@@ -28,6 +28,7 @@ type Obj = Record<string, unknown>;
 const DEFAULTS: Record<string, string> = {
   "shop.checkout_url": "https://buy.stripe.com/7sY9AM7pK6706DxgJ28N21d",
   "shop.buy_button": "buy dumbphone 2",
+  "shop.irl_button": "buy IRL",
   "shop.product_name": "dumbphone 2",
   "settings.support_email": "support@dumb.co",
   "settings.site_description":
@@ -105,6 +106,7 @@ const pick = (d: Obj, file: string, keys: string[]) =>
   Object.fromEntries(keys.map((k) => [k, text(d, k, file)])) as Record<string, string>;
 
 const checkout = text(shop, "checkout_url");
+const irl = text(shop, "irl_url");
 
 export const COPY = {
   site: pick(settings, "settings", ["site_description", "org_description", "share_title", "share_image_alt"]),
@@ -128,6 +130,8 @@ export const COPY = {
       "quiz_button", "reviews_heading", "end_heading", "end_line",
     ]),
     checkout_url: /^https:\/\/\S+$/.test(checkout) ? checkout : DEFAULTS["shop.checkout_url"],
+    irl_button: text(shop, "irl_button", "shop"),
+    irl_url: /^https:\/\/\S+$/.test(irl) ? irl : "",
     hero_lines: strings(shop, "hero_lines"),
     highlights: strings(shop, "highlights"),
     included: strings(shop, "included"),
