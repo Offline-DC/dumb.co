@@ -363,6 +363,17 @@ content:
           - name: end_line
             label: Closing box line
             type: string
+          - name: irl_button
+            label: Buy-in-store button
+            description: The button under the closing buy button.
+            type: string
+          - name: irl_url
+            label: Buy-in-store link
+            description: Where the buy-in-store button goes. Must be https://, or the button is hidden.
+            type: string
+            pattern:
+              regex: "^https://.+"
+              message: Must start with https://
 
       - name: community
         label: community.exe
