@@ -74,6 +74,8 @@
     padding:16px 28px; border-radius:100px;
   }
   .sh-end .sh-cta:hover{background:var(--white); color:var(--black);}
+  /* buy in a store (Tim): same look as the buy button, on its own line under it */
+  .sh-end .sh-irl{display:flex; width:fit-content; margin-top:10px;}
 
   /* click here 2 buy!!! */
   .sh-buystrip{

@@ -29,6 +29,7 @@ const DEFAULTS: Record<string, string> = {
   "shop.checkout_url": "https://buy.stripe.com/7sY9AM7pK6706DxgJ28N21d",
   "shop.buy_button": "buy new",
   "shop.buy_refurbished_button": "buy refurbished",
+  "shop.irl_button": "buy IRL",
   "shop.product_name": "dumbphone 2",
   "settings.support_email": "support@dumb.co",
   "settings.site_description":
@@ -113,6 +114,7 @@ const checkoutLive = /^https:\/\/\S+$/.test(checkoutCms) ? checkoutCms : DEFAULT
 const checkout = import.meta.env.DEV
   ? checkoutLive.replace(/^https:\/\/(www\.)?dumb\.co\/checkout(?=[/?#]|$)/, `${import.meta.env.BASE_URL.replace(/\/?$/, "/")}checkout`)
   : checkoutLive;
+const irl = text(shop, "irl_url");
 
 export const COPY = {
   site: pick(settings, "settings", ["site_description", "org_description", "share_title", "share_image_alt"]),
@@ -136,6 +138,8 @@ export const COPY = {
       "quiz_button", "reviews_heading", "more_heading", "more", "end_heading", "end_line",
     ]),
     checkout_url: checkout,
+    irl_button: text(shop, "irl_button", "shop"),
+    irl_url: /^https:\/\/\S+$/.test(irl) ? irl : "",
     hero_lines: strings(shop, "hero_lines"),
     highlights: strings(shop, "highlights"),
     included: strings(shop, "included"),
