@@ -1,0 +1,1325 @@
+---
+/**
+ * dumb.co/slidey -- the Dumbphone Slide pre-order checkout (Slide checkout
+ * spec, Dec 17 2026), on the new 4-step checkout design (Figma "dumb design
+ * system" → checkout; src/pages/checkout.astro from the figma-checkout branch).
+ *
+ * Steps: phone → plan | verify → info → pay.
+ *   1 phone   the Slide ($95), a required Pink / Black colour (nothing picked
+ *             at first) and the required "Are you replacing your Dumbphone
+ *             2?" Yes / No. Continue is refused until both are answered.
+ *   2 plan    "No": the plan picker, as on /checkout.
+ *     verify  "Yes": the Dumbphone 2's number → a texted 6-digit code → a
+ *             swap token (memory only). A "Yes" buyer never sees a plan, a
+ *             plan price or a monthly charge anywhere: the step, its stepper
+ *             label and the summary all follow the answer. Going back to step
+ *             1 and changing the answer starts the later steps again; "No"
+ *             drops the token.
+ *   3 info    contact, Stripe's address, the two questions (as /checkout).
+ *   4 pay     Stripe's card form, "place order".
+ * No cases, no promotion codes. "shipment expected late January or early
+ * February." is on the phone card, in the order summary and under the plans.
+ *
+ * Talks to offline-payments (VITE_PAYMENT_API_URL, as /checkout; /__payments
+ * on the dev server):
+ *   POST /checkout/slide/session          { shipping: "server" } → { clientSecret }
+ *                                         409 { error: "sold_out" } → sold-out screen
+ *   POST /checkout/slide/session/address  { session_id, name, address }   as /checkout
+ *   POST /checkout/slide/session/details  { session_id, color, plan | swap_token,
+ *                                           buyer_name, why, referral, newsletter,
+ *                                           confirmed_billing: true }
+ *                                         400 swap_not_verified → verify again
+ * and to offline-dc-twilio (PUBLIC_ORDER_API_URL, as /activate):
+ *   POST /slide_swap/start   { phone }        → { status: "sent_if_eligible" }
+ *                                            400 invalid_phone, 429 too_many_requests, 502 send_failed
+ *   POST /slide_swap/verify  { phone, code }  → { swap_token }   400 invalid_code
+ * /checkout's plan-tax call (POST /checkout/session/plan-tax) isn't used: the
+ * monthly charge reads "$x/mo + tax", as /checkout shows it without that route.
+ *
+ * After paying, Stripe returns to dumb.co/thank-you?product=slide (offline-
+ * payments' CHECKOUT_SLIDE_RETURN_URL); the page also marks the session in
+ * sessionStorage, so the confirmation asks /checkout/slide/session/status
+ * (swap: true | false) and shows the swap message.
+ *
+ * Styles: /checkout's own stylesheet, read from checkout.astro at build time
+ * (its first <style is:inline>), so the two pages share one design; the few
+ * Slide-only rules follow it. The markup uses /checkout's classes; the script
+ * follows checkout.astro's step logic, minus cases and promotion codes.
+ * Not in the nav or the sitemap, noindex, no analytics (the page handles payment).
+ *
+ * Photos: PLACEHOLDERS (src/site/assets/checkout/slide/*.png) until the real
+ * ones from Drive (slide1.jpg-slide3.jpg in Milk's folder) replace them.
+ */
+import { getImage } from "astro:assets";
+import checkoutSrc from "./checkout.astro?raw";
+import stripeWordmark from "../site/assets/checkout/stripe-wordmark.svg?url";
+import phLogo from "../site/assets/checkout/figma-phone/logo.svg?url";
+import phCheckboxCheck from "../site/assets/checkout/figma-phone/checkbox-check.svg?url";
+import phDot from "../site/assets/checkout/figma-phone/dot-4.svg?url";
+import phRadioOff from "../site/assets/checkout/figma-phone/radio-unselected-48.svg?url";
+import phRadioOn from "../site/assets/checkout/figma-phone/radio-selected-48-b.svg?url";
+import phExpand from "../site/assets/checkout/figma-phone/expand-16.svg?url";
+import phChevron from "../site/assets/checkout/figma-phone/chevron-down-20.svg?url";
+import phYes from "../site/assets/checkout/figma-phone/check-green.svg?url";
+import phNo from "../site/assets/checkout/figma-phone/x-red-16.svg?url";
+import phSwPink from "../site/assets/checkout/figma-phone/swatch-pink.svg?url";
+import phSwPinkOn from "../site/assets/checkout/figma-phone/swatch-pink-selected.svg?url";
+import phSwBlack from "../site/assets/checkout/figma-phone/swatch-black.svg?url";
+import phSwBlackOn from "../site/assets/checkout/figma-phone/swatch-black-selected.svg?url";
+import phWarning from "../site/assets/checkout/figma-phone/warning-19.svg?url";
+/* PLACEHOLDERS: replace with the real Slide photos (transparent, 4:5), same names. */
+import slidePng from "../site/assets/checkout/slide/slide.png";
+import slidePinkPng from "../site/assets/checkout/slide/slide-pink.png";
+import slideBlackPng from "../site/assets/checkout/slide/slide-black.png";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+
+/* /checkout's stylesheet. A build that can't find it fails here, not silently. */
+const sharedCss = /<style is:inline>([\s\S]*?)<\/style>/.exec(checkoutSrc)?.[1];
+if (!sharedCss || !sharedCss.includes("data-ph-step")) throw new Error("slidey: couldn't read the 4-step checkout stylesheet from checkout.astro");
+
+const PUBLISHABLE_KEY = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || "";
+/* offline-payments, as on /checkout. In dev, /__payments is the dev server's pass-through (astro.config.mjs). */
+const API_URL = import.meta.env.DEV ? "/__payments" : (import.meta.env.VITE_PAYMENT_API_URL || "https://offline-payments-cf16686ef076.herokuapp.com").replace(/\/$/, "");
+/* offline-dc-twilio (production), as on /activate. PUBLIC_ORDER_API_URL points it at the sandbox while testing. */
+const TWILIO_API_URL = (import.meta.env.PUBLIC_ORDER_API_URL || "https://offline-dc-backend-ba4815b2bcc8.herokuapp.com").replace(/\/$/, "");
+const DEV_ON_LIVE = import.meta.env.DEV && PUBLISHABLE_KEY.startsWith("pk_live_");
+
+/* 64×80 on phones, 104×130 wider up, 36×45 in the summary: one 2x image covers all three */
+const photo = async (src: ImageMetadata) => (await getImage({ src, width: 208, format: "webp" })).src;
+const PHOTOS = { none: await photo(slidePng), pink: await photo(slidePinkPng), black: await photo(slideBlackPng) };
+
+/* Plan cards and "compare plans": as on /checkout (keep in step with checkout.astro). */
+const PLANS = [
+  { tier: "dumb", price: "$25.99/mo" },
+  { tier: "dumber", price: "$20.99/mo" },
+  { tier: "dumbest", price: "$15.99/mo" },
+];
+const PH_PLAN_LINE: Record<string, string> = { dumb: "for the music streaming lovers", dumber: "our basic companion plan", dumbest: "for those ready to ditch their smartphone completely" };
+const COMPARE: [string, boolean, boolean, boolean][] = [
+  ["spotify & apple music", true, false, false],
+  ["podcast", true, false, false],
+  ["forward calls to dumbphone", true, true, false],
+  ["sync txts/contacts", true, true, false],
+  ["signal", true, true, false],
+  ["whatsapp", true, true, false],
+  ["unlimited calls/sms", true, true, true],
+  ["1GB data", true, true, true],
+  ["mp3 music", true, true, true],
+  ["custom maps", true, true, true],
+  ["rideshare", true, true, true],
+  ["2 factor authentication", true, true, true],
+];
+/* The Slide comes in pink and black only. */
+const COLOURS = [
+  { colour: "pink", swatch: [phSwPink, phSwPinkOn] },
+  { colour: "black", swatch: [phSwBlack, phSwBlackOn] },
+];
+const ANSWERS = [
+  ["yes", "Yes", "move ur SIM over, keep ur plan and number"],
+  ["no", "No", "a new phone with its own SIM"],
+];
+
+const PH_FONTS = `
+@font-face{font-family:"Helvetica Now Text";src:url("${base}fonts/HelveticaNowText-Regular.woff2") format("woff2");font-weight:400;font-display:swap;}
+@font-face{font-family:"Helvetica Now Text";src:url("${base}fonts/HelveticaNowText-Medium.woff2") format("woff2");font-weight:500;font-display:swap;}
+@font-face{font-family:"Helvetica Now Text";src:url("${base}fonts/HelveticaNowText-Bold.woff2") format("woff2");font-weight:700;font-display:swap;}
+@font-face{font-family:"Helvetica Now Text";src:url("${base}fonts/HelveticaNowText-ExtraBold.woff2") format("woff2");font-weight:800;font-display:swap;}
+@font-face{font-family:"Helvetica Now Display";src:url("${base}fonts/HelveticaNowDisplay-Medium.woff2") format("woff2");font-weight:500;font-display:swap;}
+@font-face{font-family:"Helvetica Now Display";src:url("${base}fonts/HelveticaNowDisplay-ExtraBold.woff2") format("woff2");font-weight:800;font-display:swap;}
+@font-face{font-family:"Cheltenham";src:url("${base}fonts/Cheltenham-BoldExtraCondensed.woff2") format("woff2");font-weight:700;font-display:swap;}
+:root{--ph-warning-icon:url("${phWarning}");}`;
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dumbphone Slide pre-order - dumb.co</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="theme-color" media="(max-width: 600px)" content="#fffef5" />
+  <meta name="theme-color" media="(min-width: 601px)" content="#faf594" />
+  <link rel="icon" type="image/png" href={`${base}favicon.png`} />
+  <link rel="icon" type="image/x-icon" href={`${base}favicon.ico`} />
+  <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+  <script is:inline src="https://js.stripe.com/clover/stripe.js"></script>
+  <style is:inline set:html={sharedCss}></style>
+  <style is:inline set:html={PH_FONTS}></style>
+  <style is:inline>
+    /* ---- Slide only ---- */
+    /* "Yes" / "No": each path's own parts (before an answer, neither) */
+    body:not([data-slide-path="yes"]) [data-slide-path-only="yes"],
+    body:not([data-slide-path="no"]) [data-slide-path-only="no"]{display:none !important;}
+    /* colour: like the case card's swatches, under the phone card */
+    .sl-colours{display:flex; flex-direction:column; gap:8px; padding:16px; border:1px solid var(--ph-stroke); border-radius:16px;}
+    .sl-colours .ph-swatches{margin-left:-8px;}
+    /* the question: plan cards' look; side by side wider up */
+    .sl-q{display:flex; flex-direction:column; gap:16px;}
+    .sl-q .plans{display:flex; flex-direction:column; gap:12px;}
+    @media not all and (max-width:600px){ .sl-q .plans{flex-direction:row;} .sl-q .plan{flex:1 0 0;} }
+    /* verify (step 2 on "Yes") */
+    .sl-verify{display:flex; flex-direction:column; gap:16px; max-width:520px;}
+    .sl-field{display:flex; flex-direction:column; gap:12px;}
+    .sl-field .label{margin:0 !important;}
+    .sl-links{display:flex; flex-wrap:wrap; gap:4px 16px;}
+    .sl-link{margin:0; padding:4px 0; border:0; background:none; font:inherit; font-size:14px; letter-spacing:-.28px; color:var(--ph-link); text-decoration:underline; text-underline-offset:2px; cursor:pointer;}
+    .sl-link:disabled{color:var(--ph-weak); text-decoration:none; cursor:default;}
+    .sl-verify .ph-weak a{color:var(--ph-link);}
+    .sl-verified{display:flex; gap:8px; align-items:flex-start; margin:0; padding:16px; border-radius:8px; background:#14140c0d;}
+    .sl-verified img{flex:none; width:16px; height:16px; margin-top:4px;}
+    .sl-ship{color:var(--ph-strong) !important;}
+    @media (max-width:600px){ .sl-link{padding:10px 0;} }
+  </style>
+</head>
+<body data-ph-view-other>
+  <div class="body">
+    <header class="ph-head" data-ph-head>
+      <div class="ph-nav"><a class="ph-logo" href={base} target="_blank" rel="noopener" aria-label="dumb.co home (opens in a new tab)"><img src={phLogo} alt="dumb.co" width="112" height="24" /></a></div>
+      <nav class="ph-steps" aria-label="checkout steps">
+        <ol>
+          {["phone", "plan", "info", "pay"].map((name, i) => (
+            <li class="ph-step" data-ph-step={i + 1}>
+              <button type="button" data-ph-go={i + 1} disabled>
+                <span class="ph-dot" aria-hidden="true">
+                  <svg class="ph-check" width="12" height="12" viewBox="0 0 12 12">
+                    <path d="M1 6.25 4 9.25 10.75 2.5" pathLength="1" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+                <span class="ph-step-name">{name}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+    </header>
+
+    <div class="ph-work">
+    <aside class="left" aria-label="ur phone">
+      <div class="col">
+        <!-- Step 1: the phone and its colour, then the question -->
+        <section class="ph-order ph-only" data-ph-in="1" aria-labelledby="ph-order-1">
+          <h2 class="ph-h2" id="ph-order-1"><span class="ph-mb">ur order</span><span class="ph-dt">ur phone</span></h2>
+          <div class="ph-order-cards" data-ph-order1></div>
+          <div class="sl-colours" data-colours>
+            <span class="ph-strong" id="sl-colour-label">color</span>
+            <div class="ph-swatches" role="radiogroup" aria-labelledby="sl-colour-label" aria-required="true">
+              {COLOURS.map((c) => (
+                <button type="button" class="ph-swatch" role="radio" aria-checked="false" aria-label={c.colour} data-colour={c.colour}>
+                  <img class="off" src={c.swatch[0]} alt="" width="30" height="30" />
+                  <img class="on" src={c.swatch[1]} alt="" width="30" height="30" />
+                </button>
+              ))}
+            </div>
+            <p class="ph-weak" data-colour-caption aria-live="polite">pick a color</p>
+            <p class="msg" data-colour-msg></p>
+          </div>
+        </section>
+
+        <section class="sl-q ph-only" data-ph-in="1" aria-labelledby="sl-q-title">
+          <h3 class="ph-h3" id="sl-q-title">Are you replacing your Dumbphone 2?</h3>
+          <div class="plans" role="radiogroup" aria-labelledby="sl-q-title" aria-describedby="sl-q-hint" aria-required="true">
+            {ANSWERS.map(([v, label, line]) => (
+              <label class="plan">
+                <input type="radio" name="replacing" value={v} />
+                <span class="ph-radio" aria-hidden="true"><img class="off" src={phRadioOff} alt="" width="48" height="48" /><img class="on" src={phRadioOn} alt="" width="48" height="48" /></span>
+                <span class="plan-main">
+                  <span class="plan-head"><span class="plan-tier">{label}</span></span>
+                  <span class="plan-line">{line}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <p class="ph-sub" id="sl-q-hint">Yes means you’ll move your SIM from your Dumbphone 2 to the Slide and keep your plan and number. Buying for someone else or adding a line? Choose No.</p>
+          <p class="msg" data-replacing-msg></p>
+        </section>
+
+        <section class="ph-order ph-only ph-mb" data-ph-in="4" aria-labelledby="ph-order-4">
+          <h2 class="ph-h2" id="ph-order-4">ur order</h2>
+          <div class="ph-sum" data-ph-sum4></div>
+        </section>
+      </div>
+    </aside>
+
+    <main class="right">
+      <div class="col">
+        <section class="screen" data-screen="loading" aria-live="polite"><h2>one sec…</h2></section>
+
+        <section class="screen" data-screen="soldout" hidden>
+          <h2>The Dumbphone Slide pre-order is sold out.</h2>
+          <p>ur card hasn't been charged. questions? email <a href="mailto:support@dumb.co">support@dumb.co</a></p>
+          <a class="pay" href={base}>back to dumb.co</a>
+        </section>
+
+        <section class="screen" data-screen="error" hidden>
+          <h2>something went wrong</h2>
+          <p data-error-detail>ur card hasn't been charged. try again in a minute.</p>
+          <a class="pay" href={`${base}slidey`}>try again</a>
+          <p>still stuck? email <a href="mailto:support@dumb.co">support@dumb.co</a></p>
+        </section>
+
+        <form data-screen="form" hidden novalidate>
+          <!-- Step 2 on "No": the plan, as /checkout -->
+          <div class="ph-title ph-only" data-ph-in="2" data-slide-path-only="no">
+            <h2 class="ph-h2">pick ur monthly plan</h2>
+            <p class="ph-sub">billed monthly, starting 8 days after the phone is shipped. 4-month minimum. shipment expected late January or early February.</p>
+          </div>
+          <fieldset class="group" data-ph-in="2" data-slide-path-only="no">
+            <legend class="label">choose ur monthly phone plan</legend>
+            <div class="plans">
+              {PLANS.map((p) => (
+                <label class="plan" data-ph-plan={p.tier}>
+                  <input type="radio" name="plan" value={p.tier} />
+                  <span class="ph-radio" aria-hidden="true"><img class="off" src={phRadioOff} alt="" width="48" height="48" /><img class="on" src={phRadioOn} alt="" width="48" height="48" /></span>
+                  <span class="plan-main">
+                    <span class="plan-head"><span class="plan-tier">{p.tier}</span><span class="plan-price">{p.price.replace("/mo", "")}</span></span>
+                    <span class="plan-line">{PH_PLAN_LINE[p.tier]}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            <p class="msg" data-plan-msg></p>
+          </fieldset>
+          <div class="compare" data-ph-in="2" data-slide-path-only="no">
+            <button type="button" class="ph-compare-toggle" aria-expanded="false" aria-controls="compare-table" data-ph-compare>
+              <span>compare plans</span><img src={phChevron} alt="" width="20" height="20" />
+            </button>
+            <div class="ph-compare-body" data-ph-compare-body>
+            <div class="ph-compare-inner">
+            <table id="compare-table">
+              <thead><tr><th scope="col">feature</th><th scope="col">dumb</th><th scope="col">dumber</th><th scope="col">dumbest</th></tr></thead>
+              <tbody>
+                {COMPARE.map(([feature, ...marks]) => (
+                  <tr>
+                    <td>{feature}</td>
+                    {marks.map((on) => (
+                      <td class="mark">{on
+                        ? <img class="ph-mark is-yes" src={phYes} alt="included" width="14.35" height="10.33" />
+                        : <img class="ph-mark" src={phNo} alt="not included" width="16" height="16" />}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            </div>
+            </div>
+          </div>
+
+          <!-- Step 2 on "Yes": verify the Dumbphone 2 by a texted code (no plan anywhere) -->
+          <div class="ph-title ph-only" data-ph-in="2" data-slide-path-only="yes">
+            <h2 class="ph-h2">verify ur Dumbphone 2</h2>
+            <p class="ph-sub">You pay $95 for the phone now. No monthly charge: your plan and number stay the same.</p>
+          </div>
+          <div class="group sl-verify" data-ph-in="2" data-slide-path-only="yes">
+            <div class="sl-field" data-swap-step="number">
+              <label class="label" for="swap-phone">Your Dumbphone number</label>
+              <input class="text-input" id="swap-phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="(202) 555-0123" maxlength="20" enterkeyhint="send" />
+              <button type="button" class="ph-chip ph-chip-wide" data-swap-send>send code</button>
+            </div>
+            <div class="sl-field" data-swap-step="code" hidden>
+              <p class="ph-sub">If that number is on an active Dumbphone plan, we just texted it a 6-digit code.</p>
+              <label class="label" for="swap-code">6-digit code</label>
+              <input class="text-input" id="swap-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="123456" enterkeyhint="done" />
+              <button type="button" class="ph-chip ph-chip-wide" data-swap-verify disabled>verify</button>
+              <div class="sl-links">
+                <button type="button" class="sl-link" data-swap-resend disabled>resend code</button>
+                <button type="button" class="sl-link" data-swap-change>use a different number</button>
+              </div>
+              <p class="ph-weak">Not getting it? <button type="button" class="sl-link" data-choose-no>Choose No</button> or <a href="mailto:support@dumb.co">contact support</a>.</p>
+            </div>
+            <div class="sl-field" data-swap-step="verified" hidden>
+              <p class="sl-verified"><img src={phYes} alt="" width="16" height="16" /><span data-swap-verified></span></p>
+              <div class="sl-links"><button type="button" class="sl-link" data-swap-change>use a different number</button></div>
+            </div>
+            <p class="msg" data-swap-msg role="alert"></p>
+          </div>
+
+          <!-- Step 3: info, as /checkout -->
+          <h2 class="ph-h2 ph-title ph-only" data-ph-in="3">shipping information</h2>
+          <div class="group" data-ph-in="3" data-ph-order="1">
+            <span class="label" id="contact-label">contact details</span>
+            <div class="stack" role="group" aria-labelledby="contact-label">
+              <label class="stack-row"><input type="text" name="first_name" placeholder="first name" autocomplete="given-name" maxlength="50" aria-label="first name" /></label>
+              <label class="stack-row"><input type="text" name="last_name" placeholder="last name" autocomplete="family-name" maxlength="50" aria-label="last name" /></label>
+              <label class="stack-row"><input type="email" name="email" placeholder="email" autocomplete="email" aria-label="email" /></label>
+            </div>
+            <p class="msg" data-contact-msg></p>
+            <label class="check newsletter">
+              <input type="checkbox" name="newsletter" />
+              <span class="ph-cbox" aria-hidden="true"><span class="ph-check-box"><img src={phCheckboxCheck} alt="" width="11.75" height="8.75" /></span></span>
+              <span>subscribe to dumb’s newsletter to discover news from the dumb world</span>
+            </label>
+          </div>
+          <div class="group" data-ph-in="3" data-ph-order="2">
+            <div class="stripe-slot" id="shipping-element"></div>
+            <div class="ship-summary" data-ship-summary hidden>
+              <span class="ship-label">Shipping information</span>
+              <div class="ship-box">
+                <div class="ship-lines" data-ship-lines></div>
+                <button type="button" class="ship-edit" data-ship-edit>edit</button>
+              </div>
+            </div>
+            <p class="msg" data-ph-ship-msg role="alert"></p>
+          </div>
+          <div class="group" data-ph-in="3" data-ph-order="3">
+            <label class="label" for="why">why do u wanna dumb down?</label>
+            <div class="ph-grow"><textarea class="text-input" id="why" name="why" rows="1" maxlength="300" autocomplete="off"></textarea><span class="ph-grow-grip" aria-hidden="true"><img src={phExpand} alt="" width="16" height="16" /></span></div>
+          </div>
+          <div class="group" data-ph-in="3" data-ph-order="4">
+            <label class="label" for="referral">how did u hear about us?</label>
+            <div class="ph-grow"><textarea class="text-input" id="referral" name="referral" rows="1" maxlength="300" autocomplete="off"></textarea><span class="ph-grow-grip" aria-hidden="true"><img src={phExpand} alt="" width="16" height="16" /></span></div>
+          </div>
+
+          <!-- Step 4: pay -->
+          <h2 class="ph-h2 ph-dt ph-pay-h" data-ph-in="4">payment details</h2>
+          <h2 class="pay-title ph-mb" data-ph-in="4">payment method</h2>
+          <div class="stripe-slot" id="payment-element" data-ph-in="4"></div>
+          <p class="terms" data-ph-in="4" data-slide-path-only="yes">You’ll be charged $95 plus shipping and tax now. No monthly charge.</p>
+          <p class="terms" data-ph-in="4" data-slide-path-only="yes">By confirming your payment, you allow Offline DC Inc. to charge you for this payment in accordance with their terms.</p>
+          <p class="terms" data-ph-in="4" data-slide-path-only="no">By confirming your payment, you allow Offline DC Inc. to charge you for this payment and future payments in accordance with their terms.</p>
+          <button class="pay" type="submit" data-pay disabled><span class="label-text">Pay</span><span class="spinner" aria-hidden="true"></span></button>
+          <p class="msg" data-pay-msg role="alert" data-ph-in="4"></p>
+        </form>
+
+        <footer class="foot" data-ph-in="4">
+          <a class="powered" href="https://stripe.com" target="_blank" rel="noopener">Powered by <img src={stripeWordmark} alt="stripe" width="33" height="16" /></a>
+          <span class="sep" aria-hidden="true"></span>
+          <a href="https://stripe.com/legal/consumer" target="_blank" rel="noopener">Terms</a>
+          <a href="https://stripe.com/privacy" target="_blank" rel="noopener">Privacy</a>
+        </footer>
+      </div>
+    </main>
+
+    <aside class="ph-side ph-dt" aria-labelledby="ph-sum-title">
+      <div class="ph-side-head">
+        <h2 class="ph-h3" id="ph-sum-title">order summary</h2>
+        <div class="ph-sum" data-ph-sum></div>
+      </div>
+    </aside>
+    </div>
+
+    <div class="ph-bar" data-ph-bar>
+      <button type="button" class="ph-back" data-ph-back hidden>back</button>
+      <button type="button" class="ph-next" data-ph-next><span class="ph-next-label" data-ph-next-label>continue</span><span class="ph-next-price" data-ph-next-price hidden><img src={phDot} width="4" height="4" alt="" /><span data-ph-next-amount></span></span><span class="spinner" aria-hidden="true"></span></button>
+    </div>
+  </div>
+
+  <script is:inline define:vars={{ PUBLISHABLE_KEY, API_URL, TWILIO_API_URL, DEV_ON_LIVE, base, PLANS, PHOTOS }}>
+  (() => {
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => [...document.querySelectorAll(sel)];
+    const screens = $$("[data-screen]");
+    const SHIP_LINE = "shipment expected late January or early February.";
+    // Layout plumbing, as /checkout: body[data-ph-step] at every width;
+    // phones (≤600px) get the fixed bottom bar, wider screens the summary column.
+    const phMq = matchMedia("(max-width:600px)");
+    let phStepNow = 1;
+    const phPlaceSurvey = () => {
+      const ship = document.getElementById("shipping-element")?.closest(".group");
+      const why = document.getElementById("why")?.closest(".group");
+      const ref = document.getElementById("referral")?.closest(".group");
+      if (!ship || !why || !ref || ship.nextElementSibling === why) return;
+      ship.after(why, ref);
+    };
+    $$(".ph-grow-grip").forEach((grip) => {
+      const ta = grip.parentNode.querySelector("textarea");
+      grip.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        grip.setPointerCapture(e.pointerId);
+        const y0 = e.clientY, h0 = ta.offsetHeight;
+        const move = (ev) => { ta.style.height = `${Math.min(320, Math.max(40, h0 + ev.clientY - y0))}px`; };
+        const up = () => { grip.removeEventListener("pointermove", move); grip.removeEventListener("pointerup", up); grip.removeEventListener("pointercancel", up); };
+        grip.addEventListener("pointermove", move);
+        grip.addEventListener("pointerup", up);
+        grip.addEventListener("pointercancel", up);
+      });
+    });
+    const phPlaceBar = () => {
+      const bar = $("[data-ph-bar]");
+      const home = phMq.matches ? $(".body") : $(".ph-side");
+      if (bar && home && bar.parentNode !== home) home.append(bar);
+    };
+    const phTopH = () => (phMq.matches ? $(".ph-nav") : $(".ph-head"))?.getBoundingClientRect().height || 0;
+    const phMode = () => {
+      document.body.dataset.phStep = String(phStepNow);
+      phPlaceSurvey();
+      phPlaceBar();
+    };
+    phMq.addEventListener("change", phMode);
+    phMode();
+    const show = (name) => {
+      screens.forEach((s) => { s.hidden = s.dataset.screen !== name; });
+      $(".body").dataset.view = name;
+      document.body.toggleAttribute("data-ph-view-other", name !== "form");
+    };
+    const fail = (detail) => {
+      if (detail) $("[data-error-detail]").textContent = detail;
+      show("error");
+    };
+    const soldOut = () => show("soldout");
+    const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+    const money = (v) => {
+      if (v && typeof v.minorUnitsAmount === "number") return usd.format(v.minorUnitsAmount / 100);
+      const str = typeof v === "string" ? v : v && typeof v.amount === "string" ? v.amount : "";
+      return str.replace(/\bUS\s?\$/g, "$");
+    };
+    const minor = (v) => (v && typeof v.minorUnitsAmount === "number" ? v.minorUnitsAmount : typeof v === "number" ? v : null);
+    const tidy = (v) => (v || "").replace(/\.00(?!\d)/g, "");
+
+    // JSON call; a non-2xx throws an Error whose message is the API's
+    // { error } code (or http_<status>), with .status and .body.
+    async function call(baseUrl, path, options = {}) {
+      const res = await fetch(baseUrl + path, { ...options, headers: { "content-type": "application/json", ...(options.headers || {}) } });
+      let body = null;
+      try { body = await res.json(); } catch {}
+      if (!res.ok) throw Object.assign(new Error((body && body.error) || `http_${res.status}`), { status: res.status, body });
+      return body;
+    }
+    const api = (path, options) => call(API_URL, path, options);
+    const twilio = (path, body) => call(TWILIO_API_URL, path, { method: "POST", body: JSON.stringify(body) });
+
+    const params = new URLSearchParams(location.search);
+    const returnedId = params.get("session_id");
+    if (DEV_ON_LIVE) return fail("dev server is on the LIVE Stripe key. put the sandbox values in .env.development.local and restart npx astro dev.");
+    if (returnedId) return location.replace(`${base}thank-you?product=slide&session_id=${encodeURIComponent(returnedId)}`);
+    if (!PUBLISHABLE_KEY || typeof Stripe !== "function") return fail("checkout couldn't load. try again in a minute.");
+    startCheckout();
+
+    async function startCheckout() {
+      const form = $("form[data-screen=form]");
+      const payBtn = $("[data-pay]");
+      const stripe = Stripe(PUBLISHABLE_KEY, { developerTools: { assistant: { enabled: false } } });
+
+      // ---- Page state
+      let colour = null;     // "pink" | "black"
+      let replacing = null;  // "yes" | "no"
+      let swapPhone = "";    // the number the code went to
+      let swapToken = null;  // from /slide_swap/verify; memory only
+      let session = null;
+      let busy = false;
+      let phHook = null, phPayHook = null;
+
+      let isSoldOut = false;
+      let sessionId = null;
+      const clientSecret = api("/checkout/slide/session", { method: "POST", body: JSON.stringify({ shipping: "server" }) }).then((d) => {
+        sessionId = String(d.clientSecret).split("_secret_")[0];
+        return d.clientSecret;
+      });
+      clientSecret.catch((err) => {
+        if (err && err.message === "sold_out") { isSoldOut = true; soldOut(); }
+        else fail("checkout couldn't load. try again in a minute.");
+      });
+
+      // Stripe's look, as /checkout: the Figma fields for the address, Stripe's own for the card.
+      const appearance = {
+        theme: "stripe", inputs: "condensed", labels: "above",
+        variables: {
+          colorPrimary: "#1a1a1a", colorBackground: "#ffffff", colorText: "#1a1a1a",
+          colorTextSecondary: "rgba(26,26,26,0.7)", colorTextPlaceholder: "rgba(26,26,26,0.6)", colorDanger: "#df1b41",
+          fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Ubuntu, sans-serif',
+          fontWeightNormal: "400", fontWeightMedium: "500", fontWeightBold: "600", fontSizeBase: "14px", borderRadius: "6px",
+        },
+        rules: {
+          ".Input": { border: "1px solid #e0e0e0", boxShadow: "0 1px 1.5px rgba(0,0,0,0.05)" },
+          ".Input:focus": { border: "1px solid rgba(26,26,26,0.6)", boxShadow: "0 0 0 3px rgba(26,26,26,0.12)" },
+          ".Label": { fontWeight: "500", fontSize: "13px", color: "rgba(26,26,26,0.7)" },
+          ".AccordionItem": { border: "1px solid #e0e0e0", boxShadow: "0 2px 4px rgba(0,0,0,0.07), 0 1px 1.5px rgba(0,0,0,0.05)", padding: "16px" },
+          ".AccordionItem--selected": { color: "#1a1a1a" },
+          ".AccordionItemLabel": { fontWeight: "500", fontSize: "14px" },
+        },
+      };
+      const phAppearance = {
+        theme: "stripe", inputs: "condensed", labels: "above",
+        variables: {
+          colorPrimary: "#14140c", colorBackground: "#fffef5", colorText: "#14140c",
+          colorTextSecondary: "#575757", colorTextPlaceholder: "#575757", colorDanger: "#df1b41",
+          fontFamily: '"Helvetica Now Text", "Helvetica Neue", Helvetica, Arial, sans-serif',
+          fontSizeBase: "17px", fontWeightNormal: "400", fontWeightMedium: "400", fontWeightBold: "700", borderRadius: "8px",
+        },
+        rules: {
+          ".Input": { border: "1px solid #898985", boxShadow: "none", letterSpacing: "-0.34px" },
+          ".Input:focus": { border: "1px solid #14140c", boxShadow: "none" },
+          ".Input:autofill": { backgroundColor: "#fffef5", boxShadow: "inset 0 0 0 1000px #fffef5", color: "#14140c" },
+          ".Error": { fontSize: "0px", lineHeight: "0", margin: "0", padding: "0" },
+          ".Label": { fontSize: "17px", fontWeight: "400", color: "#14140c", textTransform: "lowercase", letterSpacing: "-0.34px" },
+          ".AccordionItem": { border: "1px solid #898985", boxShadow: "none", padding: "16px", backgroundColor: "#ffffff" },
+          ".AccordionItemLabel": { fontWeight: "400", fontSize: "17px" },
+        },
+      };
+      const phFonts = ["Regular:400", "Bold:700"].map((f) => {
+        const [file, weight] = f.split(":");
+        return { family: "Helvetica Now Text", src: `url(${new URL(`${base}fonts/HelveticaNowText-${file}.woff2`, location.href).href})`, weight };
+      });
+      const init = (stripe.initCheckoutElementsSdk || stripe.initCheckout).bind(stripe);
+      const checkout = init({ clientSecret, elementsOptions: { appearance: phAppearance, fonts: phFonts, syncAddressCheckbox: "none" } });
+      const shippingEl = checkout.createShippingAddressElement({ fields: { phone: "always" } });
+      shippingEl.mount("#shipping-element");
+      checkout.createPaymentElement({
+        terms: { card: "never" },
+        fields: { billingDetails: { name: "never", address: "never" } },
+        layout: { type: "accordion", radios: true, defaultCollapsed: false, spacedAccordionItems: false },
+      }).mount("#payment-element");
+
+      const setPayState = () => {
+        payBtn.disabled = busy || !session;
+        payBtn.classList.toggle("busy", busy);
+        payBtn.setAttribute("aria-busy", busy ? "true" : "false");
+        if (phPayHook) phPayHook();
+      };
+      checkout.on("change", (s) => {
+        session = s;
+        setPayState();
+        if (phHook) phHook(s);
+      });
+
+      let actions;
+      try {
+        const loaded = await checkout.loadActions();
+        if (loaded.type === "error") throw new Error(loaded.error && loaded.error.message);
+        actions = loaded.actions;
+      } catch {
+        if (isSoldOut) return soldOut();
+        try { await clientSecret; } catch (err) { if (err && err.message === "sold_out") return soldOut(); }
+        return fail("checkout couldn't load. try again in a minute.");
+      }
+      session = actions.getSession();
+      show("form");
+
+      // ---- One Stripe update at a time (as /checkout).
+      let stripeQueue = Promise.resolve();
+      const inQueue = (fn) => {
+        const p = stripeQueue.then(fn, fn);
+        stripeQueue = p.then(() => {}, () => {});
+        return p;
+      };
+
+      // ---- Address → tax, as /checkout (server-only shipping: see checkout.astro).
+      let sentAddress = "";
+      let addressTimer = 0;
+      const addressOf = (v) => {
+        v = v || {};
+        const a = v.address || {};
+        if (!(v.name && a.country && a.line1 && a.city && a.state && a.postal_code)) return null;
+        return { name: v.name, address: { line1: a.line1, line2: a.line2 || "", city: a.city, state: a.state, postal_code: a.postal_code, country: a.country } };
+      };
+      async function pushAddress(next) {
+        const key = JSON.stringify(next);
+        if (key === sentAddress) return true;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const r = await inQueue(() => actions.runServerUpdate(() =>
+              api("/checkout/slide/session/address", { method: "POST", body: JSON.stringify({ session_id: sessionId, ...next }) })));
+            if (r && r.type !== "error") { sentAddress = key; return true; }
+          } catch { /* retry */ }
+        }
+        return false;
+      }
+      let shipNow = null;
+      shippingEl.on("change", (e) => {
+        shipNow = e || null;
+        const next = addressOf(e && e.value);
+        const shipMsg = $("[data-ph-ship-msg]");
+        if (e && e.complete) shipMsg.textContent = "";
+        else if (shipMsg.textContent) shipMsg.textContent = shipMessage(e && e.value);
+        if (!next || JSON.stringify(next) === sentAddress) return;
+        clearTimeout(addressTimer);
+        addressTimer = setTimeout(() => { if (!busy) pushAddress(next); }, 400);
+      });
+      let shipLocked = null;
+      const SHIP_FIELDS = [["name", "full name"], ["line1", "street address"], ["city", "city"], ["state", "state"], ["postal_code", "ZIP code"], ["phone", "phone number"]];
+      function shipMessage(v) {
+        v = v || {};
+        const a = v.address || {};
+        const missing = SHIP_FIELDS.filter(([k]) => !String((k === "name" || k === "phone" ? v[k] : a[k]) || "").trim()).map(([, label]) => label);
+        if (!missing.length) return "check ur address and phone number.";
+        if (missing.length === 1 && missing[0] === "full name") return "enter ur full name.";
+        if (missing.length === 1 && missing[0] === "phone number") return "enter ur phone number.";
+        return missing.includes("full name") ? "enter ur full name and address." : "enter ur full address.";
+      }
+      // ZIP vs state (as /checkout): a mismatch asks once; the same address again goes through.
+      const ZIP3 = {
+        AL: [[350, 369]], AK: [[995, 999]], AZ: [[850, 865]], AR: [[716, 729]], CA: [[900, 961]],
+        CO: [[800, 816]], CT: [[60, 69]], DE: [[197, 199]], DC: [[200, 205], [569, 569]], FL: [[320, 349]],
+        GA: [[300, 319], [398, 399]], HI: [[967, 968]], ID: [[832, 838]], IL: [[600, 629]], IN: [[460, 479]],
+        IA: [[500, 528]], KS: [[660, 679]], KY: [[400, 427]], LA: [[700, 714]], ME: [[39, 49]],
+        MD: [[206, 219]], MA: [[10, 27], [55, 55]], MI: [[480, 499]], MN: [[550, 567]], MS: [[386, 397]],
+        MO: [[630, 658]], MT: [[590, 599]], NE: [[680, 693]], NV: [[889, 898]], NH: [[30, 38]],
+        NJ: [[70, 89]], NM: [[870, 884]], NY: [[5, 5], [63, 63], [100, 149]], NC: [[270, 289]], ND: [[580, 588]],
+        OH: [[430, 459]], OK: [[730, 749]], OR: [[970, 979]], PA: [[150, 196]], RI: [[28, 29]],
+        SC: [[290, 299]], SD: [[570, 577]], TN: [[370, 385]], TX: [[750, 799], [885, 885]], UT: [[840, 847]],
+        VT: [[50, 59]], VA: [[201, 201], [220, 246]], WA: [[980, 994]], WV: [[247, 268]], WI: [[530, 549]],
+        WY: [[820, 831]], PR: [[6, 9]], VI: [[8, 8]], GU: [[969, 969]], AS: [[967, 967]], MP: [[969, 969]],
+        AA: [[340, 340]], AE: [[90, 98]], AP: [[962, 966]],
+      };
+      const US_STATES = { AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware", DC: "District of Columbia", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming", PR: "Puerto Rico", GU: "Guam", VI: "U.S. Virgin Islands", AS: "American Samoa", MP: "Northern Mariana Islands", AA: "Armed Forces Americas", AE: "Armed Forces Europe", AP: "Armed Forces Pacific" };
+      const stateName = (code) => { code = String(code || "").trim().toUpperCase(); return code ? US_STATES[code] || code : ""; };
+      let zipAccepted = "";
+      function zipMismatch(next) {
+        const a = next && next.address;
+        if (!a || a.country !== "US") return "";
+        const ranges = ZIP3[String(a.state || "").toUpperCase()];
+        const m = /^(\d{3})\d{2}(-\d{4})?$/.exec(String(a.postal_code || "").trim());
+        if (!ranges || !m) return "";
+        const z3 = Number(m[1]);
+        if (ranges.some(([lo, hi]) => z3 >= lo && z3 <= hi)) return "";
+        if (zipAccepted === JSON.stringify(next)) return "";
+        zipAccepted = JSON.stringify(next);
+        return `ur zip code (${a.postal_code}) isn't in ${stateName(a.state)}. fix it, or tap again if it's correct.`;
+      }
+      async function addressForPay() {
+        if (shipLocked) return { ok: true };
+        clearTimeout(addressTimer);
+        const a = (shipNow && shipNow.value && shipNow.value.address) || {};
+        if (!shipNow?.complete && !(a.line1 || a.line2 || a.city || a.state || a.postal_code)) {
+          return { ok: false, message: shipNow?.value?.name ? "enter ur full address." : "enter ur full name and address." };
+        }
+        const r = await shippingEl.getValue();
+        const next = r && r.complete ? addressOf(r.value) : null;
+        if (!next) return { ok: false, message: shipMessage(r && r.value) };
+        const zipMsg = zipMismatch(next);
+        if (zipMsg) return { ok: false, message: zipMsg };
+        if (!(await pushAddress(next))) return { ok: false, message: "couldn't save ur shipping address. try again." };
+        return { ok: true, next, phone: (r.value && r.value.phone) || "" };
+      }
+      function lockShipping(next, phone) {
+        const a = next.address;
+        const lines = [next.name, a.line1, a.line2, `${a.city}, ${a.state} ${a.postal_code}`, phone].filter(Boolean);
+        $("[data-ship-lines]").replaceChildren(...lines.flatMap((t, i) => (i ? [document.createElement("br"), t] : [t])));
+        shippingEl.unmount();
+        $("#shipping-element").hidden = true;
+        $("[data-ship-summary]").hidden = false;
+        shipLocked = { phone };
+      }
+      $("[data-ship-edit]").addEventListener("click", () => {
+        if (busy || !shipLocked) return;
+        shipLocked = null;
+        $("[data-ship-summary]").hidden = true;
+        $("#shipping-element").hidden = false;
+        shippingEl.mount("#shipping-element");
+      });
+
+      // ---- Contact details (as /checkout: first + last name → buyer_name)
+      const email = form.elements.email;
+      const firstName = form.elements.first_name;
+      const lastName = form.elements.last_name;
+      const buyerName = () => [firstName.value.trim(), lastName.value.trim()].filter(Boolean).join(" ");
+      const rowOf = (input) => input.closest(".stack-row");
+      function checkName(missing) {
+        const noFirst = !firstName.value.trim(), noLast = !lastName.value.trim();
+        if (noFirst) rowOf(firstName).setAttribute("aria-invalid", "true");
+        if (noLast) rowOf(lastName).setAttribute("aria-invalid", "true");
+        if (noFirst && noLast) missing.push("ur name");
+        else if (noFirst) missing.push("ur first name");
+        else if (noLast) missing.push("ur last name");
+        return noFirst ? firstName : noLast ? lastName : null;
+      }
+      email.addEventListener("change", async () => {
+        $("[data-contact-msg]").textContent = "";
+        rowOf(email).removeAttribute("aria-invalid");
+        if (!email.value.trim()) return;
+        const r = await actions.updateEmail(email.value.trim());
+        if (r.type === "error") { rowOf(email).setAttribute("aria-invalid", "true"); $("[data-contact-msg]").textContent = r.error.message; }
+      });
+      [firstName, lastName].forEach((el) => el.addEventListener("input", () => rowOf(el).removeAttribute("aria-invalid")));
+      const unshout = (v) => (/[A-Z]{2}/.test(v) && v === v.toUpperCase() ? v.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_, sep, c) => sep + c.toUpperCase()) : v);
+      [firstName, lastName].forEach((el) => el.addEventListener("change", () => { el.value = unshout(el.value); }));
+      let emailTimer, sentEmail = "";
+      email.addEventListener("input", () => {
+        rowOf(email).removeAttribute("aria-invalid");
+        clearTimeout(emailTimer);
+        const v = email.value.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v) || v === sentEmail) return;
+        emailTimer = setTimeout(async () => { const r = await actions.updateEmail(v); if (r.type !== "error") sentEmail = v; }, 400);
+      });
+
+      // ---- Plan radios (as /checkout): Tab steps through them; picking the chosen one again clears it.
+      const planRadios = [...form.querySelectorAll("input[name=plan]")];
+      form.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && planRadios.includes(e.target)) {
+          e.preventDefault();
+          e.target.checked = !e.target.checked;
+          e.target.dispatchEvent(new Event("change", { bubbles: true }));
+          return;
+        }
+        if (e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey) return;
+        const i = planRadios.indexOf(e.target);
+        if (i < 0) return;
+        const next = planRadios[i + (e.shiftKey ? -1 : 1)];
+        if (!next) return;
+        e.preventDefault();
+        next.focus();
+      });
+      let planWasOn = null;
+      const notePlan = (e) => { const r = e.target.closest && e.target.closest(".plan")?.querySelector("input[name=plan]"); planWasOn = r && r.checked ? r : null; };
+      form.addEventListener("pointerdown", notePlan, true);
+      form.addEventListener("keydown", (e) => { if (e.key === " ") notePlan(e); }, true);
+      form.addEventListener("click", (e) => {
+        const r = e.target;
+        if (!planRadios.includes(r)) return;
+        const was = planWasOn;
+        planWasOn = null;
+        if (was !== r) return;
+        r.checked = false;
+        r.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      form.addEventListener("change", (e) => { if (e.target.name === "plan") { $("[data-plan-msg]").textContent = ""; phRenderNow(); } });
+      // The plan counts only on "No": on "Yes" there is no plan, whatever was picked before.
+      const chosenPlan = () => (replacing === "no" ? form.querySelector("input[name=plan]:checked") : null);
+
+      // ---- Colour (required, nothing picked at first)
+      const swatches = $$("[data-colour]");
+      const syncSwatchTab = () => swatches.forEach((b, i) => { b.tabIndex = (colour ? b.dataset.colour === colour : i === 0) ? 0 : -1; });
+      function setColour(c) {
+        colour = c;
+        swatches.forEach((b) => b.setAttribute("aria-checked", b.dataset.colour === c ? "true" : "false"));
+        $("[data-colour-caption]").textContent = c;
+        $("[data-colour-msg]").textContent = "";
+        syncSwatchTab();
+        phRenderNow();
+      }
+      swatches.forEach((b) => b.addEventListener("click", () => setColour(b.dataset.colour)));
+      syncSwatchTab();
+      $(".ph-swatches").addEventListener("keydown", (e) => {
+        const i = swatches.indexOf(document.activeElement);
+        if (i < 0 || !["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(e.key)) return;
+        e.preventDefault();
+        const next = swatches[(i + (e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : swatches.length - 1)) % swatches.length];
+        next.focus(); next.click();
+      });
+
+      // ---- Are you replacing your Dumbphone 2? (required, step 1)
+      const answerRadios = [...document.querySelectorAll("input[name=replacing]")];
+      function setReplacing(value) {
+        if (value === replacing) return;
+        const was = replacing;
+        replacing = value;
+        document.body.dataset.slidePath = value;
+        $("[data-replacing-msg]").textContent = "";
+        if (value !== "yes") resetSwap(); // "No": the token goes
+        // Step 2 is a different step now: it, and what follows, has to be done again.
+        if (was) phMax = 1;
+        phLabels();
+        phRenderNow();
+      }
+      answerRadios.forEach((r) => r.addEventListener("change", () => { if (r.checked) setReplacing(r.value); }));
+      // Enter on an answer picks it; it never submits the form
+      document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.name === "replacing") { e.preventDefault(); e.target.click(); } });
+
+      // ---- "Yes": verify the Dumbphone 2 by a texted code
+      const swapMsg = $("[data-swap-msg]");
+      const phoneInput = $("#swap-phone");
+      const codeInput = $("#swap-code");
+      const sendBtn = $("[data-swap-send]");
+      const verifyBtn = $("[data-swap-verify]");
+      const resendBtn = $("[data-swap-resend]");
+      const swapStep = (name) => $$("[data-swap-step]").forEach((el) => { el.hidden = el.dataset.swapStep !== name; });
+      let resendTimer = 0;
+      function stopResendTimer() { clearInterval(resendTimer); resendTimer = 0; resendBtn.disabled = true; resendBtn.textContent = "resend code"; }
+      function startResendTimer() {
+        stopResendTimer();
+        let left = 30;
+        resendBtn.textContent = `resend code (${left}s)`;
+        resendTimer = setInterval(() => {
+          left -= 1;
+          if (left > 0) { resendBtn.textContent = `resend code (${left}s)`; return; }
+          stopResendTimer();
+          resendBtn.disabled = false;
+        }, 1000);
+      }
+      function resetSwap() {
+        swapToken = null;
+        swapPhone = "";
+        codeInput.value = "";
+        verifyBtn.disabled = true;
+        swapMsg.textContent = "";
+        stopResendTimer();
+        swapStep("number");
+        phRenderNow();
+      }
+      $$("[data-swap-change]").forEach((b) => b.addEventListener("click", () => { resetSwap(); phoneInput.focus(); }));
+      $("[data-choose-no]").addEventListener("click", () => {
+        phSetStep(1);
+        const no = answerRadios.find((r) => r.value === "no");
+        no.focus({ preventScroll: true });
+        no.closest(".plan").scrollIntoView({ block: "center", behavior: "smooth" });
+      });
+      const ERRORS = {
+        invalid_phone: "That doesn’t look like a US phone number. Check it and try again.",
+        too_many_requests: "Too many tries. Wait a bit, then try again.",
+        send_failed: "Couldn’t send a text right now, try again.",
+        invalid_code: "That code isn’t right or has expired. Check it, or resend a new one.",
+      };
+      const swapError = (err) => {
+        const code = err && err.message;
+        if (ERRORS[code]) return ERRORS[code];
+        if (err && err.status === 429) return ERRORS.too_many_requests;
+        return "Couldn’t reach us just now. Check ur connection and try again.";
+      };
+      let swapBusy = false;
+      async function sendCode(phone) {
+        if (swapBusy) return;
+        swapMsg.textContent = "";
+        const digits = phone.replace(/\D/g, "");
+        if (!(digits.length === 10 || (digits.length === 11 && digits[0] === "1"))) { swapMsg.textContent = ERRORS.invalid_phone; phoneInput.focus(); return; }
+        swapBusy = true;
+        sendBtn.disabled = true;
+        resendBtn.disabled = true;
+        try {
+          await twilio("/slide_swap/start", { phone });
+          swapPhone = phone;
+          swapStep("code");
+          startResendTimer();
+          codeInput.focus();
+        } catch (err) {
+          swapMsg.textContent = swapError(err);
+          if (swapPhone) resendBtn.disabled = false;
+        } finally {
+          swapBusy = false;
+          sendBtn.disabled = false;
+        }
+      }
+      sendBtn.addEventListener("click", () => sendCode(phoneInput.value.trim()));
+      phoneInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sendCode(phoneInput.value.trim()); } });
+      phoneInput.addEventListener("input", () => { swapMsg.textContent = ""; });
+      resendBtn.addEventListener("click", () => { codeInput.value = ""; verifyBtn.disabled = true; sendCode(swapPhone); });
+      const masked = (phone) => `(•••) •••-${phone.replace(/\D/g, "").slice(-4)}`;
+      async function verifyCode() {
+        const code = codeInput.value.replace(/\D/g, "");
+        if (swapBusy || code.length !== 6) return;
+        swapBusy = true;
+        verifyBtn.disabled = true;
+        swapMsg.textContent = "";
+        try {
+          const r = await twilio("/slide_swap/verify", { phone: swapPhone, code });
+          if (!r || typeof r.swap_token !== "string" || !r.swap_token) throw new Error("invalid_code");
+          swapToken = r.swap_token;
+          stopResendTimer();
+          $("[data-swap-verified]").textContent = `Verified: the Slide will replace the Dumbphone 2 on ${masked(swapPhone)}. You pay $95 for the phone; your plan doesn’t change.`;
+          swapStep("verified");
+          phRenderNow();
+        } catch (err) {
+          swapMsg.textContent = swapError(err);
+          codeInput.select();
+        } finally {
+          swapBusy = false;
+          verifyBtn.disabled = codeInput.value.replace(/\D/g, "").length !== 6;
+        }
+      }
+      codeInput.addEventListener("input", () => {
+        const digits = codeInput.value.replace(/\D/g, "").slice(0, 6);
+        if (codeInput.value !== digits) codeInput.value = digits;
+        swapMsg.textContent = "";
+        verifyBtn.disabled = digits.length !== 6;
+        if (digits.length === 6) verifyCode(); // a pasted or autofilled code goes straight in
+      });
+      codeInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); verifyCode(); } });
+      verifyBtn.addEventListener("click", verifyCode);
+
+      // ---- The 4 steps (as /checkout): phone → plan | verify → info → pay
+      let phMax = 1;
+      const phNext = $("[data-ph-next]");
+      const stepNames = () => ["phone", replacing === "yes" ? "verify" : "plan", "info", "pay"];
+      const nextLabel = (n) => (n === 1
+        ? (replacing === "yes" ? "continue to verify" : replacing === "no" ? "continue to plan" : "continue")
+        : ["", "continue to info", "continue to pay", "place order"][n - 1]);
+      let phStepShown = 0;
+      function phStepper() {
+        const from = phStepShown;
+        phStepShown = phStepNow;
+        const names = stepNames();
+        $$(".ph-step").forEach((li) => {
+          const n = Number(li.dataset.phStep);
+          li.querySelector(".ph-step-name").textContent = names[n - 1];
+          const reached = n <= phMax;
+          li.classList.toggle("is-reached", reached);
+          const done = n < phMax;
+          const completing = done && !li.classList.contains("is-done") && from && phStepNow > from && n >= from && n < phStepNow;
+          li.classList.toggle("is-done", done);
+          if (completing) { li.classList.remove("is-drawing"); void li.offsetWidth; li.classList.add("is-drawing"); }
+          else if (!done) li.classList.remove("is-drawing");
+          li.classList.toggle("is-current", n === phStepNow);
+          li.classList.toggle("is-ahead", reached && n > phStepNow);
+          const b = li.querySelector("button");
+          b.disabled = n > phMax;
+          if (n === phStepNow) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+          b.setAttribute("aria-label", `${names[n - 1]}${n === phStepNow ? " (current step)" : n <= phMax ? (n > phStepNow ? " (completed)" : " (completed, go back)") : ""}`);
+        });
+      }
+      function phLabels() {
+        phStepper();
+        $("[data-ph-next-label]").textContent = nextLabel(phStepNow);
+      }
+      let phLook = "ph";
+      function phStripeLook(n) {
+        if (typeof checkout.changeAppearance !== "function") return;
+        const want = n === 4 ? "stripe" : "ph";
+        if (want === phLook) return;
+        phLook = want;
+        Promise.resolve().then(() => checkout.changeAppearance(want === "stripe" ? appearance : phAppearance)).catch((e) => console.warn("[slidey] couldn't switch Stripe's look", e));
+      }
+      function phSetStep(n, { fromHistory = false, initial = false } = {}) {
+        phStepNow = n;
+        phMax = Math.max(phMax, n);
+        phMode();
+        phStripeLook(n);
+        phLabels();
+        $("[data-ph-back]").hidden = n === 1;
+        phRenderNow();
+        phSyncPay();
+        if (!fromHistory) history.pushState({ phStep: n }, "");
+        if (initial) return;
+        window.scrollTo(0, 0);
+        const h = [...document.querySelectorAll(".ph-h2")].find((x) => x.offsetParent);
+        if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+      }
+      history.replaceState({ ...(history.state || {}), phStep: 1 }, "");
+      window.addEventListener("popstate", (e) => {
+        const n = e.state && e.state.phStep;
+        if (n && n <= phMax && n !== phStepNow && !busy) phSetStep(n, { fromHistory: true });
+      });
+      const scrollToEl = (node) => {
+        if (!node) return;
+        const top = node.getBoundingClientRect().top + window.scrollY - phTopH() - 16;
+        window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      };
+      // Checks before leaving a step (the same rules Pay applies at the end).
+      async function phCheck(k) {
+        if (k === 1) {
+          let first = null;
+          if (!colour) { $("[data-colour-msg]").textContent = "pick a color to continue"; first = first || swatches[0]; }
+          if (!replacing) { $("[data-replacing-msg]").textContent = "choose yes or no to continue"; first = first || answerRadios[0]; }
+          if (first) { scrollToEl(first.closest(".sl-colours, .sl-q") || first); first.focus({ preventScroll: true }); return false; }
+          return true;
+        }
+        if (k === 2 && replacing === "no") {
+          if (chosenPlan()) return true;
+          $("[data-plan-msg]").textContent = "choose a plan to continue";
+          scrollToEl(form.querySelector(".plans .plan"));
+          return false;
+        }
+        if (k === 2) {
+          if (swapToken) return true;
+          swapMsg.textContent = "verify ur Dumbphone number to continue.";
+          (swapPhone ? codeInput : phoneInput).focus();
+          return false;
+        }
+        if (k === 3) {
+          $("[data-contact-msg]").textContent = "";
+          $("[data-ph-ship-msg]").textContent = "";
+          const missing = [];
+          let bad = checkName(missing);
+          const ev = email.value.trim();
+          if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(ev)) { rowOf(email).setAttribute("aria-invalid", "true"); missing.push(ev ? "a valid email" : "ur email"); bad = bad || email; }
+          if (missing.length) { $("[data-contact-msg]").textContent = `enter ${missing.join(" and ")}`; bad.focus(); return false; }
+          const er = await actions.updateEmail(ev);
+          if (er.type === "error") { rowOf(email).setAttribute("aria-invalid", "true"); $("[data-contact-msg]").textContent = er.error.message; return false; }
+          const ship = await addressForPay();
+          if (!ship.ok) { $("[data-ph-ship-msg]").textContent = ship.message; return false; }
+          return true;
+        }
+        return true;
+      }
+      let phChecking = false;
+      async function phGo(n) {
+        if (phChecking || busy) return;
+        if (n === phStepNow) return window.scrollTo({ top: 0, behavior: "smooth" });
+        if (n < phStepNow) return phSetStep(n);
+        phChecking = true;
+        phNext.disabled = true;
+        phNext.classList.add("busy");
+        try {
+          for (let k = phStepNow; k < n; k++) {
+            if (!(await phCheck(k))) {
+              if (k !== phStepNow) phSetStep(k);
+              const m = [...document.querySelectorAll("[data-contact-msg],[data-ph-ship-msg]")].find((x) => x.textContent && x.offsetParent);
+              if (m && k === 3) m.scrollIntoView({ block: "center", behavior: "smooth" });
+              return;
+            }
+          }
+          phSetStep(n);
+        } finally {
+          phChecking = false;
+          phNext.classList.remove("busy");
+          phSyncPay();
+        }
+      }
+      const phGoToStepOf = (node) => {
+        if (!node) return;
+        const holder = node.closest("[data-ph-in]");
+        const n = holder ? Number(holder.dataset.phIn.split(" ")[0]) : 0;
+        if (n && n !== phStepNow) phSetStep(n);
+      };
+      $$("[data-ph-go]").forEach((b) => b.addEventListener("click", () => phGo(Number(b.dataset.phGo))));
+      $("[data-ph-back]").addEventListener("click", () => phGo(phStepNow - 1));
+      phNext.addEventListener("click", () => {
+        if (phStepNow < 4) return phGo(phStepNow + 1);
+        $("[data-ph-ship-msg]").textContent = "";
+        form.requestSubmit(); // Pay
+      });
+      function phSyncPay() {
+        if (phStepNow === 4) {
+          phNext.disabled = payBtn.disabled;
+          phNext.classList.toggle("busy", payBtn.classList.contains("busy"));
+        } else if (!phChecking) {
+          phNext.disabled = !session;
+          phNext.classList.remove("busy");
+        }
+      }
+      phPayHook = phSyncPay;
+
+      // While typing with a phone keyboard up, the bottom bar steps aside (as /checkout).
+      const isTextField = (t) => t && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && !/^(radio|checkbox|button|submit|hidden)$/.test(t.type)));
+      const phKeyboardUp = () => { const vv = window.visualViewport; return !!vv && innerHeight - vv.height * vv.scale > 150; };
+      let phTypingTimer = 0;
+      const phTypingCheck = () => {
+        clearTimeout(phTypingTimer);
+        phTypingTimer = setTimeout(() => {
+          const a = document.activeElement;
+          document.body.toggleAttribute("data-ph-typing", phKeyboardUp() && (isTextField(a) || (a && a.tagName === "IFRAME")));
+        }, 100);
+      };
+      document.addEventListener("focusin", phTypingCheck);
+      document.addEventListener("focusout", phTypingCheck);
+      if (window.visualViewport) visualViewport.addEventListener("resize", phTypingCheck);
+      shippingEl.on("focus", phTypingCheck);
+      shippingEl.on("blur", phTypingCheck);
+      // Info step: Return goes down the fields in screen order, then continues to pay (as /checkout).
+      const phFieldOrder = () => [firstName, lastName, email, $("#shipping-element"), form.elements.why, form.elements.referral]
+        .filter((el) => el && el.offsetParent)
+        .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+      [firstName, lastName, email, form.elements.why, form.elements.referral].forEach((el) => {
+        el.enterKeyHint = "next";
+        el.addEventListener("keydown", (e) => {
+          if (e.key !== "Enter" || e.isComposing || phStepNow !== 3) return;
+          e.preventDefault();
+          const order = phFieldOrder();
+          const next = order[order.indexOf(el) + 1];
+          if (!next) return phNext.click();
+          if (next.id === "shipping-element") shippingEl.focus(); else next.focus();
+        });
+      });
+      form.elements.referral.enterKeyHint = "go";
+
+      // compare plans: an accordion (as /checkout)
+      const phCompare = $("[data-ph-compare]");
+      phCompare.addEventListener("click", () => {
+        const open = phCompare.getAttribute("aria-expanded") !== "true";
+        phCompare.setAttribute("aria-expanded", open ? "true" : "false");
+        $("[data-ph-compare-body]").classList.toggle("open", open);
+        if (open) scrollToEl(phCompare);
+      });
+
+      // ---- Drawing: the phone card (step 1) and the order summary
+      const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+      const img = (src, w, h) => { const i = el("img"); i.src = src; i.alt = ""; i.width = w; if (h) i.height = h; return i; };
+      const row = (label, value, cls) => {
+        const r = el("div", "ph-row" + (cls ? " " + cls : ""));
+        r.append(el("span", null, label), typeof value === "string" ? el("span", "ph-nowrap", value) : value);
+        return r;
+      };
+      const priceOf = (li) => el("span", "ph-price", tidy(money(li.subtotal) || money(li.total)));
+      // our own name: the session starts on one SKU's price until Pay picks the real one
+      const phoneName = () => `dumbphone slide${colour ? ` · ${colour}` : ""}`;
+      const phoneLine = () => (replacing === "yes" ? "dumbOS, no SIM: u move the one from ur Dumbphone 2" : replacing === "no" ? "dumbOS + SIM card" : "dumbOS");
+      const taxesLabel = (s) => { const a = s && s.shippingAddress && (s.shippingAddress.address || s.shippingAddress); const n = a && stateName(a.state); return n ? `taxes (${n})` : "taxes"; };
+      const shipRow = (t) => { const amt = minor(t.shippingRate); return row("shipping", amt === 0 ? "free" : tidy(money(t.shippingRate)) || "–", "ph-indent"); };
+      function phRenderNow() { if (session) phRender(session); }
+      function phRender(s) {
+        const t = s.total || {};
+        const phoneLi = (s.lineItems || [])[0];
+        const taxText = money(t.taxExclusive);
+        const haveTax = !!(s.shippingAddress && taxText);
+        const wide = !phMq.matches;
+        const pic = PHOTOS[colour || "none"];
+
+        // Step 1: the phone card
+        const pc = el("div", "ph-card");
+        if (phoneLi) {
+          const it = el("div", "ph-item");
+          const txt = el("div", "ph-item-text");
+          const head = el("div", "ph-row");
+          head.append(el("span", "ph-strong", phoneName()), priceOf(phoneLi));
+          txt.append(head, el("p", "ph-weak", phoneLine()), el("p", "ph-weak sl-ship", SHIP_LINE));
+          const photo = wide ? img(pic, 104, 130) : img(pic, 64, 80);
+          photo.alt = colour ? `Dumbphone Slide in ${colour}` : "Dumbphone Slide";
+          it.append(photo, txt);
+          pc.append(it);
+        }
+        if (!wide) pc.append(shipRow(t), haveTax ? row(taxesLabel(s), tidy(taxText), "ph-indent") : el("p", "ph-indent", "taxes will be calculated based on ur address"));
+        $("[data-ph-order1]").replaceChildren(pc);
+
+        // place order · what's due today
+        const dueToday = tidy(money(t.total));
+        $("[data-ph-next-amount]").textContent = dueToday;
+        $("[data-ph-next-price]").hidden = !dueToday;
+
+        // The order summary (beside the steps; phones: the pay step's "ur order").
+        // "Yes" never shows a plan or a monthly price.
+        const chosen = chosenPlan();
+        const ps = chosen && PLANS.find((x) => x.tier === chosen.value);
+        const buildSum = () => {
+          const sum = [];
+          if (phoneLi) {
+            const it = el("div", "ph-item");
+            const th = el("span", "ph-thumb");
+            th.append(img(pic, 36, 45));
+            const r = el("div", "ph-row");
+            r.style.flex = "1 0 0";
+            r.append(el("span", null, phoneName()), priceOf(phoneLi));
+            it.append(th, r);
+            sum.push(it, el("p", "ph-weak ph-indent sl-ship", SHIP_LINE));
+          }
+          if (ps) {
+            const pr = el("div", "ph-sum-plan");
+            const pb = el("div", "ph-sum-plan-body");
+            const ptx = el("div", "ph-sum-plan-text");
+            ptx.append(el("span", null, `${ps.tier} plan`), el("span", "ph-weak", `${ps.price} + tax, starting 8 days after shipping`));
+            const pcost = el("div", "ph-sum-plan-cost");
+            pcost.append(el("span", null, "$0"), el("span", "ph-weak", "today"));
+            pb.append(ptx, pcost);
+            pr.append(el("span", "ph-sum-elbow"), pb);
+            sum.push(pr);
+          }
+          sum.push(haveTax ? row(taxesLabel(s), tidy(taxText), "ph-indent") : row("taxes will be calculated based on ur address", "-", "ph-indent"));
+          sum.push(shipRow(t));
+          sum.push(el("div", "ph-divider"));
+          const tot = el("div", "ph-total ph-indent");
+          const tr = el("div", "ph-row");
+          tr.append(el("span", null, phStepNow === 4 ? "total due today" : "subtotal"), el("span", "ph-big", dueToday));
+          tot.append(tr);
+          sum.push(tot);
+          if (ps) {
+            const nx = el("div", "ph-sum-next");
+            const nr = el("div", "ph-row");
+            nr.append(el("span", "ph-strong ph-nowrap", "next monthly charge"), el("span", "ph-sum-next-val", `${ps.price} +\u00a0tax`));
+            nx.append(nr, el("p", "ph-weak", "ur first plan payment is due 8 days after ur phone ships - even if u haven’t activated it. u’ll be billed monthly after that, for 4 months minimum."));
+            sum.push(nx);
+          } else if (replacing === "yes") {
+            const nx = el("div", "ph-sum-next");
+            nx.append(el("p", "ph-strong", "no monthly charge"), el("p", "ph-weak", "ur Dumbphone 2’s plan and number move to the Slide. nothing changes on ur bill."));
+            sum.push(nx);
+          }
+          return sum;
+        };
+        $("[data-ph-sum4]").replaceChildren(...buildSum());
+        $("[data-ph-sum]").replaceChildren(...buildSum());
+        phSyncPay();
+      }
+      phHook = phRender;
+
+      phSetStep(1, { fromHistory: true, initial: true });
+      setPayState();
+
+      // ---- Pay
+      const NOT_CHARGED = "ur card hasn't been charged.";
+      function payReason(err) {
+        const m = String((err && err.message) || "");
+        const st = err && err.status;
+        if (st === 429 || /too_many_requests/.test(m)) return `too many tries in a row. wait a few minutes, then place ur order again. ${NOT_CHARGED}`;
+        if (st === 409 || /session_not_open|session_not_found|expired|no longer (active|open)/i.test(m)) return `this checkout expired. refresh the page to start again. ${NOT_CHARGED}`;
+        if (err instanceof TypeError || /failed to fetch|load failed|networkerror|network request failed/i.test(m)) return `couldn't connect. check ur internet, then try again. ${NOT_CHARGED}`;
+        if (/mounted|ready event|not ready/i.test(m)) return `the card form is still loading. wait a second, then try again. ${NOT_CHARGED}`;
+        if (/invalid_plan/.test(m)) return `choose a plan, then try again. ${NOT_CHARGED}`;
+        if (/invalid_color/.test(m)) return `pick a color, then try again. ${NOT_CHARGED}`;
+        if ((st && st >= 500) || /stripe_error|checkout_not_configured|swap_check_failed|http_5\d\d/.test(m)) return `our payment system didn't answer. try again in a minute. ${NOT_CHARGED}`;
+        return `something went wrong, ${NOT_CHARGED} try again.`;
+      }
+      const showPayMsg = (text) => {
+        const m = $("[data-pay-msg]");
+        m.textContent = text;
+        requestAnimationFrame(() => { if (m.offsetParent) m.scrollIntoView({ block: "end", behavior: "smooth" }); });
+      };
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (busy) return;
+        $("[data-pay-msg]").textContent = "";
+        $("[data-contact-msg]").textContent = "";
+
+        // Everything the steps ask for, in step order: the first gap is shown.
+        const plan = chosenPlan();
+        let bad = null;
+        if (!colour) { $("[data-colour-msg]").textContent = "pick a color"; bad = bad || swatches[0]; }
+        if (!replacing) { $("[data-replacing-msg]").textContent = "choose yes or no"; bad = bad || answerRadios[0]; }
+        else if (replacing === "no" && !plan) { $("[data-plan-msg]").textContent = "choose a plan"; bad = bad || planRadios[0]; }
+        else if (replacing === "yes" && !swapToken) { swapMsg.textContent = "verify ur Dumbphone number first."; bad = bad || phoneInput; }
+        const missing = [];
+        const badName = checkName(missing);
+        if (!email.value.trim()) { rowOf(email).setAttribute("aria-invalid", "true"); missing.push("ur email"); }
+        if (missing.length) { $("[data-contact-msg]").textContent = `enter ${missing.join(" and ")}`; bad = bad || badName || email; }
+        if (bad) { phGoToStepOf(bad); bad.focus(); bad.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+
+        busy = true;
+        setPayState();
+        try {
+          const ship = await addressForPay();
+          if (!ship.ok) {
+            phGoToStepOf($("#shipping-element"));
+            $("[data-ph-ship-msg]").textContent = ship.message;
+            $("#shipping-element").scrollIntoView({ block: "center", behavior: "smooth" });
+            throw Object.assign(new Error(ship.message), { shown: true, scrolled: true });
+          }
+          await stripeQueue;
+          const er = await actions.updateEmail(email.value.trim());
+          if (er.type === "error") throw Object.assign(new Error(er.error.message), { shown: true });
+
+          // Exactly one of plan ("No") or swap_token ("Yes"); offline-payments
+          // picks the SKU's price from the answer and the colour.
+          const body = {
+            session_id: sessionId,
+            color: colour,
+            buyer_name: buyerName(),
+            why: form.elements.why.value,
+            referral: form.elements.referral.value,
+            newsletter: form.elements.newsletter.checked,
+            // Placing the order under the terms line is the billing confirmation
+            // (on "Yes": a one-time charge for the phone, no monthly billing).
+            confirmed_billing: true,
+          };
+          if (replacing === "yes") body.swap_token = swapToken; else body.plan = plan.value;
+          let detailsErr = null;
+          let ur = null;
+          try {
+            ur = await actions.runServerUpdate(() =>
+              api("/checkout/slide/session/details", { method: "POST", body: JSON.stringify(body) })
+                .catch((err) => { detailsErr = err; throw err; }));
+          } catch (err) { detailsErr = detailsErr || err; }
+          if (detailsErr && detailsErr.message === "swap_not_verified") {
+            const already = detailsErr.body && detailsErr.body.reason === "already_swapped";
+            resetSwap();
+            phSetStep(2);
+            swapMsg.textContent = already
+              ? "That Dumbphone 2 already has a Slide on order. Choose No, or contact support."
+              : "Ur verification ran out. Send a new code to ur Dumbphone and try again.";
+            phoneInput.focus();
+            throw Object.assign(new Error("verify ur Dumbphone number again, then place ur order."), { shown: true, scrolled: true });
+          }
+          if (detailsErr && detailsErr.message === "sold_out") { soldOut(); return; }
+          if (detailsErr || (ur && ur.type === "error")) throw detailsErr || Object.assign(new Error("details update: " + ((ur.error && ur.error.message) || "error")), { status: ur.error && ur.error.status });
+
+          // Billing = shipping (as /checkout), so the card box asks for nothing more.
+          if (ship.next) {
+            const br = await inQueue(() => actions.updateBillingAddress(ship.next));
+            if (br && br.type === "error") throw Object.assign(new Error(br.error.message), { shown: true });
+          }
+          // So /thank-you asks for the Slide's status (with swap: true|false).
+          try { sessionStorage.setItem("dc-checkout-product", JSON.stringify({ session_id: sessionId, product: "slide" })); } catch {}
+
+          if (ship.next) lockShipping(ship.next, ship.phone);
+          $("[data-ship-edit]").disabled = true;
+          const r = await actions.confirm(shipLocked.phone ? { phoneNumber: shipLocked.phone } : {});
+          if (r.type === "error") throw Object.assign(new Error(r.error.message), { shown: true });
+        } catch (err) {
+          console.error("[slidey] pay failed:", err);
+          const text = err && err.shown && err.message ? err.message : payReason(err);
+          if (err && err.scrolled) $("[data-pay-msg]").textContent = text;
+          else showPayMsg(text);
+          $("[data-ship-edit]").disabled = false;
+          busy = false;
+          setPayState();
+        }
+      });
+    }
+  })();
+  </script>
+</body>
+</html>

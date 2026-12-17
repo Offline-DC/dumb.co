@@ -57,7 +57,9 @@ export default defineConfig({
           // noindex pages: listing them here too would tell Google two opposite things
           "mobile", "quiz",
           // the order confirmation: noindex, reached only from a Stripe payment
-          "thank-you"].includes(path);
+          "thank-you",
+          // the Dumbphone Slide pre-order checkout: noindex, linked only by hand
+          "slidey"].includes(path);
       },
     }),
   ],
