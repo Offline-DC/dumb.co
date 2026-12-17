@@ -104,7 +104,14 @@ const press = obj(pressJson), memories = obj(memoriesJson), faq = obj(faqJson);
 const pick = (d: Obj, file: string, keys: string[]) =>
   Object.fromEntries(keys.map((k) => [k, text(d, k, file)])) as Record<string, string>;
 
-const checkout = text(shop, "checkout_url");
+const checkoutCms = text(shop, "checkout_url");
+/* On `npm run dev` the buy buttons open this machine's /checkout instead of
+   the live dumb.co one, so checkout changes can be tried end to end. Builds
+   (preview and live) keep the CMS address untouched. */
+const checkoutLive = /^https:\/\/\S+$/.test(checkoutCms) ? checkoutCms : DEFAULTS["shop.checkout_url"];
+const checkout = import.meta.env.DEV
+  ? checkoutLive.replace(/^https:\/\/(www\.)?dumb\.co\/checkout(?=[/?#]|$)/, `${import.meta.env.BASE_URL.replace(/\/?$/, "/")}checkout`)
+  : checkoutLive;
 
 export const COPY = {
   site: pick(settings, "settings", ["site_description", "org_description", "share_title", "share_image_alt"]),
@@ -127,7 +134,7 @@ export const COPY = {
       "specs_title", "specs_intro", "plans_title", "plans_sub", "plans_note",
       "quiz_button", "reviews_heading", "end_heading", "end_line",
     ]),
-    checkout_url: /^https:\/\/\S+$/.test(checkout) ? checkout : DEFAULTS["shop.checkout_url"],
+    checkout_url: checkout,
     hero_lines: strings(shop, "hero_lines"),
     highlights: strings(shop, "highlights"),
     included: strings(shop, "included"),

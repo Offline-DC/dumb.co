@@ -19,7 +19,8 @@
  */
 import checkSvg from "./assets/checkout/confirmation-check.svg?url";
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
-const API_URL = (import.meta.env.VITE_PAYMENT_API_URL || "https://offline-payments-cf16686ef076.herokuapp.com").replace(/\/$/, "");
+/* In dev, /__payments is the dev server's pass-through to that URL (astro.config.mjs). */
+const API_URL = import.meta.env.DEV ? "/__payments" : (import.meta.env.VITE_PAYMENT_API_URL || "https://offline-payments-cf16686ef076.herokuapp.com").replace(/\/$/, "");
 ---
 <div class="cf" aria-live="polite">
   <section class="cf-feedback" data-cf="paid" hidden>

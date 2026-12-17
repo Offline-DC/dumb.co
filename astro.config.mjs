@@ -12,12 +12,20 @@
  * /shop with a 200 -- no redirect to /shop/, no 404 fallback.
  */
 import { defineConfig } from "astro/config";
+import { existsSync, readFileSync } from "node:fs";
 import react from "@astrojs/react";
 import sitemap from "@astrojs/sitemap";
 import { LEGACY_ROUTES } from "./src/legacy/routes.ts";
 
 const base = process.env.SITE_BASE || "/";
 const site = process.env.SITE_URL || "https://dumb.co";
+/* Dev server only: /__payments/* is passed through to offline-payments
+   (VITE_PAYMENT_API_URL, the sandbox in .env.development.local), so /checkout
+   and /thank-you call their own origin. That lets them work through an ngrok
+   tunnel, whose host the payments API's CORS list doesn't know. Builds still
+   call VITE_PAYMENT_API_URL directly. */
+const envFile = (f) => existsSync(f) ? readFileSync(f, "utf8").match(/^VITE_PAYMENT_API_URL=(.*)$/m)?.[1]?.trim() : undefined;
+const paymentsApi = (process.env.VITE_PAYMENT_API_URL || envFile(".env.development.local") || envFile(".env") || "https://offline-payments-cf16686ef076.herokuapp.com").replace(/\/$/, "");
 const hidden = new Set(LEGACY_ROUTES.filter((r) => r.sitemap === false).map((r) => r.path));
 
 export default defineConfig({
@@ -54,6 +62,19 @@ export default defineConfig({
     }),
   ],
   vite: {
+    // dev server only: let ngrok tunnels (npm run dev + ngrok http 4321) through
+    server: {
+      allowedHosts: [".ngrok-free.dev"],
+      proxy: {
+        "/__payments": {
+          target: paymentsApi,
+          changeOrigin: true,
+          rewrite: (p) => p.replace(/^\/__payments/, ""),
+          // the API only sees a server-to-server call, so no browser Origin to vet
+          configure: (proxy) => proxy.on("proxyReq", (req) => req.removeHeader("origin")),
+        },
+      },
+    },
     resolve: {
       alias: { "@tabler/icons-react": "@tabler/icons-react/dist/esm/icons/index.mjs" },
     },
