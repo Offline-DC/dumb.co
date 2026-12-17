@@ -22,14 +22,21 @@
  *
  * Talks to offline-payments (VITE_PAYMENT_API_URL, as /checkout; /__payments
  * on the dev server):
- *   POST /checkout/slide/session          { shipping: "server" } → { clientSecret }
+ *   POST /checkout/slide/session          { shipping: "server", answer: "new" | "swap", color }
+ *                                         → { clientSecret }, when the buyer leaves step 1
+ *                                         (colour and answer known); a new one if they
+ *                                         come back and change the answer.
  *                                         409 { error: "sold_out" } → sold-out screen
  *   POST /checkout/slide/session/address  { session_id, name, address }   as /checkout
  *   POST /checkout/slide/session/details  { session_id, color, plan | swap_token,
  *                                           buyer_name, why, referral, newsletter,
  *                                           confirmed_billing: true }
  *                                         400 swap_not_verified → verify again
- * and to offline-dc-twilio (PUBLIC_ORDER_API_URL, as /activate):
+ *                                         400 answer_mismatch → back to step 1, new session
+ *                                         409 sold_out → sold-out screen
+ * and to offline-dc-twilio (PUBLIC_ORDER_API_URL, as /activate; on the dev
+ * server through /__twilio, and only to a PUBLIC_ORDER_API_URL set for dev --
+ * unset, the page says so instead of reaching production):
  *   POST /slide_swap/start   { phone }        → { status: "sent_if_eligible" }
  *                                            400 invalid_phone, 429 too_many_requests, 502 send_failed
  *   POST /slide_swap/verify  { phone, code }  → { swap_token }   400 invalid_code
@@ -41,9 +48,9 @@
  * sessionStorage, so the confirmation asks /checkout/slide/session/status
  * (swap: true | false) and shows the swap message.
  *
- * Styles: /checkout's own stylesheet, read from checkout.astro at build time
- * (its first <style is:inline>), so the two pages share one design; the few
- * Slide-only rules follow it. The markup uses /checkout's classes; the script
+ * Styles: src/site/slidey/slidey.css -- /checkout's 4-step look, copied from
+ * checkout.astro (figma-checkout) without the parts /slidey doesn't use, then
+ * the Slide-only rules. The markup uses /checkout's classes; the script
  * follows checkout.astro's step logic, minus cases and promotion codes.
  * Not in the nav or the sitemap, noindex, no analytics (the page handles payment).
  *
@@ -51,7 +58,7 @@
  * ones from Drive (slide1.jpg-slide3.jpg in Milk's folder) replace them.
  */
 import { getImage } from "astro:assets";
-import checkoutSrc from "./checkout.astro?raw";
+import slideyCss from "../site/slidey/slidey.css?raw";
 import stripeWordmark from "../site/assets/checkout/stripe-wordmark.svg?url";
 import phLogo from "../site/assets/checkout/figma-phone/logo.svg?url";
 import phCheckboxCheck from "../site/assets/checkout/figma-phone/checkbox-check.svg?url";
@@ -74,20 +81,24 @@ import slideBlackPng from "../site/assets/checkout/slide/slide-black.png";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
-/* /checkout's stylesheet. A build that can't find it fails here, not silently. */
-const sharedCss = /<style is:inline>([\s\S]*?)<\/style>/.exec(checkoutSrc)?.[1];
-if (!sharedCss || !sharedCss.includes("data-ph-step")) throw new Error("slidey: couldn't read the 4-step checkout stylesheet from checkout.astro");
-
 const PUBLISHABLE_KEY = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || "";
 /* offline-payments, as on /checkout. In dev, /__payments is the dev server's pass-through (astro.config.mjs). */
 const API_URL = import.meta.env.DEV ? "/__payments" : (import.meta.env.VITE_PAYMENT_API_URL || "https://offline-payments-cf16686ef076.herokuapp.com").replace(/\/$/, "");
-/* offline-dc-twilio (production), as on /activate. PUBLIC_ORDER_API_URL points it at the sandbox while testing. */
-const TWILIO_API_URL = (import.meta.env.PUBLIC_ORDER_API_URL || "https://offline-dc-backend-ba4815b2bcc8.herokuapp.com").replace(/\/$/, "");
+/* offline-dc-twilio: production by default, as on /activate; PUBLIC_ORDER_API_URL
+   points it at the sandbox. The dev server never falls back to production: it
+   goes through /__twilio (astro.config.mjs) to the PUBLIC_ORDER_API_URL set for
+   dev, and with none set the page says so (DEV_NO_TWILIO). */
+const TWILIO_ENV = (import.meta.env.PUBLIC_ORDER_API_URL || "").replace(/\/$/, "");
+const TWILIO_API_URL = import.meta.env.DEV ? "/__twilio" : TWILIO_ENV || "https://offline-dc-backend-ba4815b2bcc8.herokuapp.com";
+const DEV_NO_TWILIO = import.meta.env.DEV && !TWILIO_ENV;
 const DEV_ON_LIVE = import.meta.env.DEV && PUBLISHABLE_KEY.startsWith("pk_live_");
 
 /* 64×80 on phones, 104×130 wider up, 36×45 in the summary: one 2x image covers all three */
 const photo = async (src: ImageMetadata) => (await getImage({ src, width: 208, format: "webp" })).src;
 const PHOTOS = { none: await photo(slidePng), pink: await photo(slidePinkPng), black: await photo(slideBlackPng) };
+
+/* Display only, until the session's own line item is in (Stripe charges the price offline-payments picks). */
+const PRICE_LABEL = "$95";
 
 /* Plan cards and "compare plans": as on /checkout (keep in step with checkout.astro). */
 const PLANS = [
@@ -144,35 +155,11 @@ const PH_FONTS = `
   <link rel="icon" type="image/x-icon" href={`${base}favicon.ico`} />
   <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
   <script is:inline src="https://js.stripe.com/clover/stripe.js"></script>
-  <style is:inline set:html={sharedCss}></style>
+  <style is:inline set:html={slideyCss}></style>
   <style is:inline set:html={PH_FONTS}></style>
-  <style is:inline>
-    /* ---- Slide only ---- */
-    /* "Yes" / "No": each path's own parts (before an answer, neither) */
-    body:not([data-slide-path="yes"]) [data-slide-path-only="yes"],
-    body:not([data-slide-path="no"]) [data-slide-path-only="no"]{display:none !important;}
-    /* colour: like the case card's swatches, under the phone card */
-    .sl-colours{display:flex; flex-direction:column; gap:8px; padding:16px; border:1px solid var(--ph-stroke); border-radius:16px;}
-    .sl-colours .ph-swatches{margin-left:-8px;}
-    /* the question: plan cards' look; side by side wider up */
-    .sl-q{display:flex; flex-direction:column; gap:16px;}
-    .sl-q .plans{display:flex; flex-direction:column; gap:12px;}
-    @media not all and (max-width:600px){ .sl-q .plans{flex-direction:row;} .sl-q .plan{flex:1 0 0;} }
-    /* verify (step 2 on "Yes") */
-    .sl-verify{display:flex; flex-direction:column; gap:16px; max-width:520px;}
-    .sl-field{display:flex; flex-direction:column; gap:12px;}
-    .sl-field .label{margin:0 !important;}
-    .sl-links{display:flex; flex-wrap:wrap; gap:4px 16px;}
-    .sl-link{margin:0; padding:4px 0; border:0; background:none; font:inherit; font-size:14px; letter-spacing:-.28px; color:var(--ph-link); text-decoration:underline; text-underline-offset:2px; cursor:pointer;}
-    .sl-link:disabled{color:var(--ph-weak); text-decoration:none; cursor:default;}
-    .sl-verify .ph-weak a{color:var(--ph-link);}
-    .sl-verified{display:flex; gap:8px; align-items:flex-start; margin:0; padding:16px; border-radius:8px; background:#14140c0d;}
-    .sl-verified img{flex:none; width:16px; height:16px; margin-top:4px;}
-    .sl-ship{color:var(--ph-strong) !important;}
-    @media (max-width:600px){ .sl-link{padding:10px 0;} }
-  </style>
 </head>
 <body data-ph-view-other>
+  {DEV_NO_TWILIO && <p class="sl-dev-warn" role="alert">dev server: PUBLIC_ORDER_API_URL isn't set, so the "Yes" path can't text a code. Set it to the sandbox (offline-dc-twilio) in <code>.env.development.local</code> and restart npm run dev. It won't fall back to production.</p>}
   <div class="body">
     <header class="ph-head" data-ph-head>
       <div class="ph-nav"><a class="ph-logo" href={base} target="_blank" rel="noopener" aria-label="dumb.co home (opens in a new tab)"><img src={phLogo} alt="dumb.co" width="112" height="24" /></a></div>
@@ -212,7 +199,7 @@ const PH_FONTS = `
               ))}
             </div>
             <p class="ph-weak" data-colour-caption aria-live="polite">pick a color</p>
-            <p class="msg" data-colour-msg></p>
+            <p class="msg" data-colour-msg aria-live="polite"></p>
           </div>
         </section>
 
@@ -231,7 +218,8 @@ const PH_FONTS = `
             ))}
           </div>
           <p class="ph-sub" id="sl-q-hint">Yes means you’ll move your SIM from your Dumbphone 2 to the Slide and keep your plan and number. Buying for someone else or adding a line? Choose No.</p>
-          <p class="msg" data-replacing-msg></p>
+          <p class="msg" data-replacing-msg aria-live="polite"></p>
+          <p class="msg" data-step1-msg role="alert"></p>
         </section>
 
         <section class="ph-order ph-only ph-mb" data-ph-in="4" aria-labelledby="ph-order-4">
@@ -404,7 +392,7 @@ const PH_FONTS = `
     </div>
   </div>
 
-  <script is:inline define:vars={{ PUBLISHABLE_KEY, API_URL, TWILIO_API_URL, DEV_ON_LIVE, base, PLANS, PHOTOS }}>
+  <script is:inline define:vars={{ PUBLISHABLE_KEY, API_URL, TWILIO_API_URL, DEV_ON_LIVE, DEV_NO_TWILIO, PRICE_LABEL, base, PLANS, PHOTOS }}>
   (() => {
     const $ = (sel) => document.querySelector(sel);
     const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -476,7 +464,10 @@ const PH_FONTS = `
       return body;
     }
     const api = (path, options) => call(API_URL, path, options);
-    const twilio = (path, body) => call(TWILIO_API_URL, path, { method: "POST", body: JSON.stringify(body) });
+    // dev server without PUBLIC_ORDER_API_URL: never reach for production (the red line at the top says why)
+    const twilio = (path, body) => (DEV_NO_TWILIO
+      ? Promise.reject(Object.assign(new Error("dev_no_twilio"), { status: 0 }))
+      : call(TWILIO_API_URL, path, { method: "POST", body: JSON.stringify(body) }));
 
     const params = new URLSearchParams(location.search);
     const returnedId = params.get("session_id");
@@ -495,20 +486,17 @@ const PH_FONTS = `
       let replacing = null;  // "yes" | "no"
       let swapPhone = "";    // the number the code went to
       let swapToken = null;  // from /slide_swap/verify; memory only
-      let session = null;
       let busy = false;
       let phHook = null, phPayHook = null;
-
-      let isSoldOut = false;
+      // The Stripe session is made when the buyer leaves step 1 (offline-payments
+      // prices it from the answer and colour), and made again if they come back
+      // and change the answer. Until then: no session, no Stripe forms.
+      let session = null;        // Stripe's view of it (totals, line items)
       let sessionId = null;
-      const clientSecret = api("/checkout/slide/session", { method: "POST", body: JSON.stringify({ shipping: "server" }) }).then((d) => {
-        sessionId = String(d.clientSecret).split("_secret_")[0];
-        return d.clientSecret;
-      });
-      clientSecret.catch((err) => {
-        if (err && err.message === "sold_out") { isSoldOut = true; soldOut(); }
-        else fail("checkout couldn't load. try again in a minute.");
-      });
+      let sessionAnswer = null;  // "new" | "swap": what it was made for
+      let sessionStale = false;  // offline-payments said answer_mismatch: make a new one
+      let sessionGen = 0;        // bumps on every new or dropped session; late answers from older ones are ignored
+      let checkout = null, actions = null, shippingEl = null, paymentEl = null;
 
       // Stripe's look, as /checkout: the Figma fields for the address, Stripe's own for the card.
       const appearance = {
@@ -551,14 +539,6 @@ const PH_FONTS = `
         return { family: "Helvetica Now Text", src: `url(${new URL(`${base}fonts/HelveticaNowText-${file}.woff2`, location.href).href})`, weight };
       });
       const init = (stripe.initCheckoutElementsSdk || stripe.initCheckout).bind(stripe);
-      const checkout = init({ clientSecret, elementsOptions: { appearance: phAppearance, fonts: phFonts, syncAddressCheckbox: "none" } });
-      const shippingEl = checkout.createShippingAddressElement({ fields: { phone: "always" } });
-      shippingEl.mount("#shipping-element");
-      checkout.createPaymentElement({
-        terms: { card: "never" },
-        fields: { billingDetails: { name: "never", address: "never" } },
-        layout: { type: "accordion", radios: true, defaultCollapsed: false, spacedAccordionItems: false },
-      }).mount("#payment-element");
 
       const setPayState = () => {
         payBtn.disabled = busy || !session;
@@ -566,23 +546,90 @@ const PH_FONTS = `
         payBtn.setAttribute("aria-busy", busy ? "true" : "false");
         if (phPayHook) phPayHook();
       };
-      checkout.on("change", (s) => {
-        session = s;
-        setPayState();
-        if (phHook) phHook(s);
-      });
+      const answerCode = () => (replacing === "yes" ? "swap" : "new");
 
-      let actions;
-      try {
-        const loaded = await checkout.loadActions();
-        if (loaded.type === "error") throw new Error(loaded.error && loaded.error.message);
-        actions = loaded.actions;
-      } catch {
-        if (isSoldOut) return soldOut();
-        try { await clientSecret; } catch (err) { if (err && err.message === "sold_out") return soldOut(); }
-        return fail("checkout couldn't load. try again in a minute.");
+      // Forget the session and its Stripe forms (a new one is made on leaving step 1).
+      function dropSession() {
+        sessionGen++;
+        for (const elx of [shippingEl, paymentEl]) {
+          try { if (elx) (typeof elx.destroy === "function" ? elx.destroy() : elx.unmount()); } catch {}
+        }
+        $("#shipping-element").replaceChildren();
+        $("#payment-element").replaceChildren();
+        checkout = actions = shippingEl = paymentEl = null;
+        session = null; sessionId = null; sessionAnswer = null;
+        // the address and email go on the new session afresh
+        clearTimeout(addressTimer);
+        sentAddress = ""; shipNow = null; shipLocked = null; sentEmail = "";
+        $("[data-ship-summary]").hidden = true;
+        $("#shipping-element").hidden = false;
+        stripeQueue = Promise.resolve();
+        phLook = "ph";
+        setPayState();
+        phRenderNow();
       }
-      session = actions.getSession();
+      // A session for the current answer, ready to use: true; or false with
+      // the reason on screen (sold out: the sold-out screen).
+      async function openSession() {
+        const answer = answerCode();
+        if (actions && sessionAnswer === answer && !sessionStale) return true;
+        if (checkout) dropSession();
+        const gen = ++sessionGen;
+        const step1Msg = $("[data-step1-msg]");
+        step1Msg.textContent = "";
+        let secret;
+        try {
+          const d = await api("/checkout/slide/session", { method: "POST", body: JSON.stringify({ shipping: "server", answer, color: colour }) });
+          secret = String(d && d.clientSecret || "");
+          if (!secret.includes("_secret_")) throw new Error("no_client_secret");
+        } catch (err) {
+          if (gen !== sessionGen) return false;
+          if (err && err.message === "sold_out") { soldOut(); return false; }
+          step1Msg.textContent = err && err.status === 429
+            ? "too many tries in a row. wait a few minutes, then try again."
+            : "checkout couldn't start. try again in a minute.";
+          return false;
+        }
+        if (gen !== sessionGen) return false;
+        const co = init({ clientSecret: secret, elementsOptions: { appearance: phAppearance, fonts: phFonts, syncAddressCheckbox: "none" } });
+        const ship = co.createShippingAddressElement({ fields: { phone: "always" } });
+        ship.mount("#shipping-element");
+        const pay = co.createPaymentElement({
+          terms: { card: "never" },
+          fields: { billingDetails: { name: "never", address: "never" } },
+          layout: { type: "accordion", radios: true, defaultCollapsed: false, spacedAccordionItems: false },
+        });
+        pay.mount("#payment-element");
+        checkout = co; shippingEl = ship; paymentEl = pay;
+        co.on("change", (st) => {
+          if (gen !== sessionGen) return;
+          session = st;
+          setPayState();
+          if (phHook) phHook(st);
+        });
+        ship.on("change", (e) => { if (gen === sessionGen) onShippingChange(e); });
+        ship.on("focus", () => phTypingCheck());
+        ship.on("blur", () => phTypingCheck());
+        let loaded;
+        try {
+          loaded = await co.loadActions();
+          if (loaded.type === "error") throw new Error(loaded.error && loaded.error.message);
+        } catch {
+          if (gen !== sessionGen) return false;
+          dropSession();
+          step1Msg.textContent = "checkout couldn't start. try again in a minute.";
+          return false;
+        }
+        if (gen !== sessionGen) return false;
+        actions = loaded.actions;
+        sessionId = secret.split("_secret_")[0];
+        sessionAnswer = answer;
+        sessionStale = false;
+        session = actions.getSession();
+        setPayState();
+        phRenderNow();
+        return true;
+      }
       show("form");
 
       // ---- One Stripe update at a time (as /checkout).
@@ -615,7 +662,7 @@ const PH_FONTS = `
         return false;
       }
       let shipNow = null;
-      shippingEl.on("change", (e) => {
+      function onShippingChange(e) {
         shipNow = e || null;
         const next = addressOf(e && e.value);
         const shipMsg = $("[data-ph-ship-msg]");
@@ -624,7 +671,7 @@ const PH_FONTS = `
         if (!next || JSON.stringify(next) === sentAddress) return;
         clearTimeout(addressTimer);
         addressTimer = setTimeout(() => { if (!busy) pushAddress(next); }, 400);
-      });
+      }
       let shipLocked = null;
       const SHIP_FIELDS = [["name", "full name"], ["line1", "street address"], ["city", "city"], ["state", "state"], ["postal_code", "ZIP code"], ["phone", "phone number"]];
       function shipMessage(v) {
@@ -716,7 +763,7 @@ const PH_FONTS = `
       email.addEventListener("change", async () => {
         $("[data-contact-msg]").textContent = "";
         rowOf(email).removeAttribute("aria-invalid");
-        if (!email.value.trim()) return;
+        if (!email.value.trim() || !actions) return;
         const r = await actions.updateEmail(email.value.trim());
         if (r.type === "error") { rowOf(email).setAttribute("aria-invalid", "true"); $("[data-contact-msg]").textContent = r.error.message; }
       });
@@ -728,8 +775,8 @@ const PH_FONTS = `
         rowOf(email).removeAttribute("aria-invalid");
         clearTimeout(emailTimer);
         const v = email.value.trim();
-        if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v) || v === sentEmail) return;
-        emailTimer = setTimeout(async () => { const r = await actions.updateEmail(v); if (r.type !== "error") sentEmail = v; }, 400);
+        if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v) || v === sentEmail || !actions) return;
+        emailTimer = setTimeout(async () => { if (!actions) return; const r = await actions.updateEmail(v); if (r.type !== "error") sentEmail = v; }, 400);
       });
 
       // ---- Plan radios (as /checkout): Tab steps through them; picking the chosen one again clears it.
@@ -774,6 +821,7 @@ const PH_FONTS = `
         swatches.forEach((b) => b.setAttribute("aria-checked", b.dataset.colour === c ? "true" : "false"));
         $("[data-colour-caption]").textContent = c;
         $("[data-colour-msg]").textContent = "";
+        $("[data-step1-msg]").textContent = "";
         syncSwatchTab();
         phRenderNow();
       }
@@ -795,6 +843,7 @@ const PH_FONTS = `
         replacing = value;
         document.body.dataset.slidePath = value;
         $("[data-replacing-msg]").textContent = "";
+        $("[data-step1-msg]").textContent = "";
         if (value !== "yes") resetSwap(); // "No": the token goes
         // Step 2 is a different step now: it, and what follows, has to be done again.
         if (was) phMax = 1;
@@ -951,7 +1000,7 @@ const PH_FONTS = `
       }
       let phLook = "ph";
       function phStripeLook(n) {
-        if (typeof checkout.changeAppearance !== "function") return;
+        if (!checkout || typeof checkout.changeAppearance !== "function") return;
         const want = n === 4 ? "stripe" : "ph";
         if (want === phLook) return;
         phLook = want;
@@ -964,6 +1013,7 @@ const PH_FONTS = `
         phStripeLook(n);
         phLabels();
         $("[data-ph-back]").hidden = n === 1;
+        if (n === 4 && !busy) $("[data-pay-msg]").textContent = ""; // a message from an earlier try doesn't greet them
         phRenderNow();
         phSyncPay();
         if (!fromHistory) history.pushState({ phStep: n }, "");
@@ -989,7 +1039,8 @@ const PH_FONTS = `
           if (!colour) { $("[data-colour-msg]").textContent = "pick a color to continue"; first = first || swatches[0]; }
           if (!replacing) { $("[data-replacing-msg]").textContent = "choose yes or no to continue"; first = first || answerRadios[0]; }
           if (first) { scrollToEl(first.closest(".sl-colours, .sl-q") || first); first.focus({ preventScroll: true }); return false; }
-          return true;
+          // both known: the session for this answer (made now, or again if the answer changed)
+          return openSession();
         }
         if (k === 2 && replacing === "no") {
           if (chosenPlan()) return true;
@@ -1061,7 +1112,7 @@ const PH_FONTS = `
           phNext.disabled = payBtn.disabled;
           phNext.classList.toggle("busy", payBtn.classList.contains("busy"));
         } else if (!phChecking) {
-          phNext.disabled = !session;
+          phNext.disabled = false;
           phNext.classList.remove("busy");
         }
       }
@@ -1081,8 +1132,6 @@ const PH_FONTS = `
       document.addEventListener("focusin", phTypingCheck);
       document.addEventListener("focusout", phTypingCheck);
       if (window.visualViewport) visualViewport.addEventListener("resize", phTypingCheck);
-      shippingEl.on("focus", phTypingCheck);
-      shippingEl.on("blur", phTypingCheck);
       // Info step: Return goes down the fields in screen order, then continues to pay (as /checkout).
       const phFieldOrder = () => [firstName, lastName, email, $("#shipping-element"), form.elements.why, form.elements.referral]
         .filter((el) => el && el.offsetParent)
@@ -1095,7 +1144,7 @@ const PH_FONTS = `
           const order = phFieldOrder();
           const next = order[order.indexOf(el) + 1];
           if (!next) return phNext.click();
-          if (next.id === "shipping-element") shippingEl.focus(); else next.focus();
+          if (next.id === "shipping-element") { if (shippingEl) shippingEl.focus(); } else next.focus();
         });
       });
       form.elements.referral.enterKeyHint = "go";
@@ -1123,22 +1172,24 @@ const PH_FONTS = `
       const phoneLine = () => (replacing === "yes" ? "dumbOS, no SIM: u move the one from ur Dumbphone 2" : replacing === "no" ? "dumbOS + SIM card" : "dumbOS");
       const taxesLabel = (s) => { const a = s && s.shippingAddress && (s.shippingAddress.address || s.shippingAddress); const n = a && stateName(a.state); return n ? `taxes (${n})` : "taxes"; };
       const shipRow = (t) => { const amt = minor(t.shippingRate); return row("shipping", amt === 0 ? "free" : tidy(money(t.shippingRate)) || "–", "ph-indent"); };
-      function phRenderNow() { if (session) phRender(session); }
+      function phRenderNow() { phRender(session); }
+      // s: Stripe's session, or null before step 1 is done (the price is then the page's own label)
       function phRender(s) {
-        const t = s.total || {};
-        const phoneLi = (s.lineItems || [])[0];
+        const t = (s && s.total) || {};
+        const phoneLi = s ? (s.lineItems || [])[0] : null;
+        const phonePrice = () => (phoneLi ? priceOf(phoneLi) : el("span", "ph-price", PRICE_LABEL));
         const taxText = money(t.taxExclusive);
-        const haveTax = !!(s.shippingAddress && taxText);
+        const haveTax = !!(s && s.shippingAddress && taxText);
         const wide = !phMq.matches;
         const pic = PHOTOS[colour || "none"];
 
         // Step 1: the phone card
         const pc = el("div", "ph-card");
-        if (phoneLi) {
+        {
           const it = el("div", "ph-item");
           const txt = el("div", "ph-item-text");
           const head = el("div", "ph-row");
-          head.append(el("span", "ph-strong", phoneName()), priceOf(phoneLi));
+          head.append(el("span", "ph-strong", phoneName()), phonePrice());
           txt.append(head, el("p", "ph-weak", phoneLine()), el("p", "ph-weak sl-ship", SHIP_LINE));
           const photo = wide ? img(pic, 104, 130) : img(pic, 64, 80);
           photo.alt = colour ? `Dumbphone Slide in ${colour}` : "Dumbphone Slide";
@@ -1150,6 +1201,7 @@ const PH_FONTS = `
 
         // place order · what's due today
         const dueToday = tidy(money(t.total));
+        const subtotal = dueToday || PRICE_LABEL; // before the session: just the phone
         $("[data-ph-next-amount]").textContent = dueToday;
         $("[data-ph-next-price]").hidden = !dueToday;
 
@@ -1159,13 +1211,13 @@ const PH_FONTS = `
         const ps = chosen && PLANS.find((x) => x.tier === chosen.value);
         const buildSum = () => {
           const sum = [];
-          if (phoneLi) {
+          {
             const it = el("div", "ph-item");
             const th = el("span", "ph-thumb");
             th.append(img(pic, 36, 45));
             const r = el("div", "ph-row");
             r.style.flex = "1 0 0";
-            r.append(el("span", null, phoneName()), priceOf(phoneLi));
+            r.append(el("span", null, phoneName()), phonePrice());
             it.append(th, r);
             sum.push(it, el("p", "ph-weak ph-indent sl-ship", SHIP_LINE));
           }
@@ -1185,7 +1237,7 @@ const PH_FONTS = `
           sum.push(el("div", "ph-divider"));
           const tot = el("div", "ph-total ph-indent");
           const tr = el("div", "ph-row");
-          tr.append(el("span", null, phStepNow === 4 ? "total due today" : "subtotal"), el("span", "ph-big", dueToday));
+          tr.append(el("span", null, phStepNow === 4 ? "total due today" : "subtotal"), el("span", "ph-big", phStepNow === 4 ? dueToday : subtotal));
           tot.append(tr);
           sum.push(tot);
           if (ps) {
@@ -1291,9 +1343,18 @@ const PH_FONTS = `
               ? "That Dumbphone 2 already has a Slide on order. Choose No, or contact support."
               : "Ur verification ran out. Send a new code to ur Dumbphone and try again.";
             phoneInput.focus();
-            throw Object.assign(new Error("verify ur Dumbphone number again, then place ur order."), { shown: true, scrolled: true });
+            throw Object.assign(new Error("swap_not_verified"), { silent: true }); // its message is on the verify step
           }
-          if (detailsErr && detailsErr.message === "sold_out") { soldOut(); return; }
+          if (detailsErr && detailsErr.message === "answer_mismatch") {
+            // The session was made for the other answer: start step 1 again; continuing makes a new one.
+            sessionStale = true;
+            dropSession();
+            phMax = 1;
+            phSetStep(1);
+            $("[data-step1-msg]").textContent = "ur order changed since u started. check ur color and answer, then continue again.";
+            throw Object.assign(new Error("answer_mismatch"), { silent: true }); // its message is on step 1
+          }
+          if (detailsErr && detailsErr.message === "sold_out") { busy = false; soldOut(); return; }
           if (detailsErr || (ur && ur.type === "error")) throw detailsErr || Object.assign(new Error("details update: " + ((ur.error && ur.error.message) || "error")), { status: ur.error && ur.error.status });
 
           // Billing = shipping (as /checkout), so the card box asks for nothing more.
@@ -1311,7 +1372,8 @@ const PH_FONTS = `
         } catch (err) {
           console.error("[slidey] pay failed:", err);
           const text = err && err.shown && err.message ? err.message : payReason(err);
-          if (err && err.scrolled) $("[data-pay-msg]").textContent = text;
+          if (err && err.silent) { /* already said on the step it sent the buyer to */ }
+          else if (err && err.scrolled) $("[data-pay-msg]").textContent = text;
           else showPayMsg(text);
           $("[data-ship-edit]").disabled = false;
           busy = false;
