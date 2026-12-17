@@ -50,6 +50,14 @@
       "id": "GOODHOUSEKEEPING2026"
     },
     {
+      "title": "stop scrolling @xmas dinner with dumb.co",
+      "source": "ABC News",
+      "link": "https://abcnews.com/Technology/wireStory/tech-tip-tis-season-stop-scrolling-ideas-cutting-139002340",
+      "image": "/src/Press/images/screenshot-2026-12-17-at-5-06-02-pm.png",
+      "hidden": false,
+      "id": "ABCNEWS2026"
+    },
+    {
       "title": "dumb.co teaching gen z how 2 live again",
       "source": "AFP France",
       "link": "https://www.france24.com/en/live-news/20261204-dumbphones-offer-gen-z-solution-to-ai-fatigue",
@@ -303,6 +311,14 @@
       "id": "TIME2025"
     },
     {
+      "title": "ur neighbours r at Month Offline w dumb.co",
+      "source": "PopVille",
+      "link": "https://www.popville.com/announcements/month-offline-exhibition-999/",
+      "image": "/src/Press/images/MO Popville.jpg",
+      "hidden": false,
+      "id": "Popville2025"
+    },
+    {
       "title": "the real attention economy is IRL",
       "source": "vox",
       "link": "https://www.vox.com/technology/467598/brick-month-offline-digital-detox",
@@ -357,14 +373,6 @@
       "image": "/src/Press/images/eater 2025.webp",
       "hidden": false,
       "id": "Eater 2025"
-    },
-    {
-      "title": "ur neighbours r at Month Offline w dumb.co",
-      "source": "PopVille",
-      "link": "https://www.popville.com/announcements/month-offline-exhibition-999/",
-      "image": "/src/Press/images/MO Popville.jpg",
-      "hidden": false,
-      "id": "Popville2025"
     }
   ]
 }
