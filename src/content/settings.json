@@ -1,12 +1,12 @@
 {
   "pages": {
     "home": {
-      "title": "dumb.co | dumbphone 2 - $20 phone, plans from $15.99/mo",
-      "description": "The dumbphone 2 is a $20 companion phone that syncs with your smartphone - texts, calls, maps, rideshare - minus the doomscroll. Plans from $15.99/mo."
+      "title": "dumb.co | dumbphone 2 - $45 phone, plans from $15.99/mo",
+      "description": "The dumbphone 2 is a $45 companion phone that syncs with your smartphone - texts, calls, maps, rideshare - minus the doomscroll. Plans from $15.99/mo."
     },
     "shop": {
-      "title": "Buy the dumbphone 2: $20, plans from $15.99/mo - dumb.co",
-      "description": "$20 phone hardware with custom dumbOS and a SIM. Unlimited call and text, maps, Signal, rideshare, hotspot. Plans from $15.99/mo, 4 month minimum."
+      "title": "Buy the dumbphone 2: $45, plans from $15.99/mo - dumb.co",
+      "description": "$45 phone hardware with custom dumbOS and a SIM. Unlimited call and text, maps, Signal, rideshare, hotspot. Plans from $15.99/mo, 4 month minimum."
     },
     "about": {
       "title": "About the team behind the dumbphone 2 - dumb.co",
@@ -33,8 +33,8 @@
       "description": "Get help with your dumbphone 2 from a real person: support@dumb.co or 404-716-3605. Mon-Fri 8am-9pm EST, Sat-Sun 10am-2pm EST."
     }
   },
-  "site_description": "Buy the \"world's best dumb phone\" for only $20. The dumbphone 2 syncs w/ ur smartphone --contacts, messages, Rideshare, Maps.",
-  "org_description": "dumb.co makes the dumbphone 2, a $20 companion phone that syncs with your smartphone for texts, calls, maps and rideshare, without the doomscroll. Founded in Washington, DC in 2025, out of Month Offline, a 30-day smartphone-free challenge.",
+  "site_description": "Buy the \"world's best dumb phone\" for only $45. The dumbphone 2 syncs w/ ur smartphone --contacts, messages, Rideshare, Maps.",
+  "org_description": "dumb.co makes the dumbphone 2, a $45 companion phone that syncs with your smartphone for texts, calls, maps and rideshare, without the doomscroll. Founded in Washington, DC in 2025, out of Month Offline, a 30-day smartphone-free challenge.",
   "share_title": "dumb.co - Dumbphone 2",
   "share_image_alt": "Dumbphone 2 - everything u need 2 go out: smrt txt, whatsapp, rideshare, maps and more",
   "support_email": "support@dumb.co",
