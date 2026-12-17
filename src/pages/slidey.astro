@@ -22,6 +22,8 @@
  *
  * Talks to offline-payments (VITE_PAYMENT_API_URL, as /checkout; /__payments
  * on the dev server):
+ *   GET  /checkout/slide/availability     → { sold_out } on load: true shows the sold-out
+ *                                         screen at once; a failed call blocks nothing
  *   POST /checkout/slide/session          { shipping: "server", answer: "new" | "swap", color }
  *                                         → { clientSecret }, when the buyer leaves step 1
  *                                         (colour and answer known); a new one if they
@@ -34,6 +36,10 @@
  *                                         400 swap_not_verified → verify again
  *                                         400 answer_mismatch → back to step 1, new session
  *                                         409 sold_out → sold-out screen
+ * A session lasts 60 minutes (offline-payments). One that has run out (by its
+ * age, or offline-payments / Stripe saying so) is replaced with a new one for
+ * the same answer and colour, keeping everything typed; the shipping address
+ * goes straight onto the new one. Only the card has to be entered again.
  * and to offline-dc-twilio (PUBLIC_ORDER_API_URL, as /activate; on the dev
  * server through /__twilio, and only to a PUBLIC_ORDER_API_URL set for dev --
  * unset, the page says so instead of reaching production):
@@ -496,6 +502,10 @@ const PH_FONTS = `
       let sessionAnswer = null;  // "new" | "swap": what it was made for
       let sessionStale = false;  // offline-payments said answer_mismatch: make a new one
       let sessionGen = 0;        // bumps on every new or dropped session; late answers from older ones are ignored
+      let sessionMadeAt = 0;     // when it was made: offline-payments' sessions expire after 60 minutes
+      let sessionExpired = false; // offline-payments or Stripe said it's no longer open
+      let lastShip = null;       // the last complete shipping address { next, phone }: kept across sessions
+      const SESSION_RENEW_MS = 55 * 60 * 1000; // renew a little before the 60 minutes are up
       let checkout = null, actions = null, shippingEl = null, paymentEl = null;
 
       // Stripe's look, as /checkout: the Figma fields for the address, Stripe's own for the card.
@@ -547,6 +557,13 @@ const PH_FONTS = `
         if (phPayHook) phPayHook();
       };
       const answerCode = () => (replacing === "yes" ? "swap" : "new");
+      const statusType = (s) => { const st = s && s.status; return typeof st === "string" ? st : st && st.type; };
+      // The session is past its time (or said to be): it has to be replaced before anything else is sent.
+      const sessionOld = () => !!actions && (sessionExpired || statusType(session) === "expired" || Date.now() - sessionMadeAt > SESSION_RENEW_MS);
+      // offline-payments' answers for a session that's gone (expired; or complete, which renewSession checks first)
+      // (a card that has expired is the card's problem, not the session's)
+      const sessionGoneText = (t) => !/card/i.test(t) && /session_not_open|session_not_found|(session|checkout)[^.]*\b(expired|no longer (active|open)|not open)\b|\bexpired\b[^.]*(session|checkout)/i.test(t);
+      const isGone = (err) => sessionGoneText(String((err && err.message) || ""));
 
       // Forget the session and its Stripe forms (a new one is made on leaving step 1).
       function dropSession() {
@@ -569,13 +586,15 @@ const PH_FONTS = `
         phRenderNow();
       }
       // A session for the current answer, ready to use: true; or false with
-      // the reason on screen (sold out: the sold-out screen).
-      async function openSession() {
+      // the reason on screen in msgEl (sold out: the sold-out screen). A new
+      // one replaces a session made for the other answer, or one that has run
+      // out; the shipping address typed for the old one goes straight on.
+      async function openSession(msgEl = $("[data-step1-msg]")) {
         const answer = answerCode();
-        if (actions && sessionAnswer === answer && !sessionStale) return true;
+        if (actions && sessionAnswer === answer && !sessionStale && !sessionOld()) return true;
         if (checkout) dropSession();
         const gen = ++sessionGen;
-        const step1Msg = $("[data-step1-msg]");
+        const step1Msg = msgEl;
         step1Msg.textContent = "";
         let secret;
         try {
@@ -591,6 +610,8 @@ const PH_FONTS = `
           return false;
         }
         if (gen !== sessionGen) return false;
+        // The answer changed while that was on its way: it's for the wrong path. Start over for this one.
+        if (answerCode() !== answer) return openSession(msgEl);
         const co = init({ clientSecret: secret, elementsOptions: { appearance: phAppearance, fonts: phFonts, syncAddressCheckbox: "none" } });
         const ship = co.createShippingAddressElement({ fields: { phone: "always" } });
         ship.mount("#shipping-element");
@@ -604,6 +625,7 @@ const PH_FONTS = `
         co.on("change", (st) => {
           if (gen !== sessionGen) return;
           session = st;
+          if (statusType(st) === "expired") sessionExpired = true;
           setPayState();
           if (phHook) phHook(st);
         });
@@ -621,16 +643,44 @@ const PH_FONTS = `
           return false;
         }
         if (gen !== sessionGen) return false;
+        if (answerCode() !== answer) { dropSession(); return openSession(msgEl); }
         actions = loaded.actions;
         sessionId = secret.split("_secret_")[0];
         sessionAnswer = answer;
         sessionStale = false;
+        sessionExpired = false;
+        sessionMadeAt = Date.now();
         session = actions.getSession();
+        // an address already typed (for an earlier session) goes on this one, shown as its summary with "edit"
+        if (lastShip && (await pushAddress(lastShip.next)) && gen === sessionGen) lockShipping(lastShip.next, lastShip.phone);
         setPayState();
         phRenderNow();
         return true;
       }
+      // The session ran out: is it really gone, or was it paid (then the confirmation is where they belong)?
+      // Then a new one, same answer and colour, everything typed kept.
+      async function renewSession(msgEl) {
+        if (sessionId) {
+          try {
+            const st = await api(`/checkout/slide/session/status?session_id=${encodeURIComponent(sessionId)}`);
+            if (st && st.status === "complete") {
+              location.replace(`${base}thank-you?product=slide&session_id=${encodeURIComponent(sessionId)}`);
+              return false;
+            }
+          } catch { /* can't tell: a new session (nothing is charged without the card again) */ }
+        }
+        sessionExpired = true;
+        return openSession(msgEl);
+      }
+      // where a renewal's trouble is told: on the step the buyer is on
+      const stepMsg = () => (phStepNow === 4 ? $("[data-pay-msg]") : phStepNow === 3 ? $("[data-ph-ship-msg]")
+        : phStepNow === 2 ? (replacing === "yes" ? swapMsg : $("[data-plan-msg]")) : $("[data-step1-msg]"));
       show("form");
+      // Sold out already? Say so straight away. If this can't be asked, nothing
+      // waits on it: making the session (leaving step 1) checks again.
+      api("/checkout/slide/availability")
+        .then((r) => { if (r && r.sold_out === true) soldOut(); })
+        .catch(() => {});
 
       // ---- One Stripe update at a time (as /checkout).
       let stripeQueue = Promise.resolve();
@@ -657,7 +707,9 @@ const PH_FONTS = `
             const r = await inQueue(() => actions.runServerUpdate(() =>
               api("/checkout/slide/session/address", { method: "POST", body: JSON.stringify({ session_id: sessionId, ...next }) })));
             if (r && r.type !== "error") { sentAddress = key; return true; }
-          } catch { /* retry */ }
+          } catch (err) {
+            if (isGone(err)) { sessionExpired = true; return false; } // no point retrying: the caller renews
+          }
         }
         return false;
       }
@@ -665,6 +717,7 @@ const PH_FONTS = `
       function onShippingChange(e) {
         shipNow = e || null;
         const next = addressOf(e && e.value);
+        if (next && e && e.complete) lastShip = { next, phone: (e.value && e.value.phone) || "" };
         const shipMsg = $("[data-ph-ship-msg]");
         if (e && e.complete) shipMsg.textContent = "";
         else if (shipMsg.textContent) shipMsg.textContent = shipMessage(e && e.value);
@@ -714,7 +767,7 @@ const PH_FONTS = `
         return `ur zip code (${a.postal_code}) isn't in ${stateName(a.state)}. fix it, or tap again if it's correct.`;
       }
       async function addressForPay() {
-        if (shipLocked) return { ok: true };
+        if (shipLocked) return { ok: true, next: shipLocked.next, phone: shipLocked.phone, locked: true };
         clearTimeout(addressTimer);
         const a = (shipNow && shipNow.value && shipNow.value.address) || {};
         if (!shipNow?.complete && !(a.line1 || a.line2 || a.city || a.state || a.postal_code)) {
@@ -725,17 +778,18 @@ const PH_FONTS = `
         if (!next) return { ok: false, message: shipMessage(r && r.value) };
         const zipMsg = zipMismatch(next);
         if (zipMsg) return { ok: false, message: zipMsg };
-        if (!(await pushAddress(next))) return { ok: false, message: "couldn't save ur shipping address. try again." };
-        return { ok: true, next, phone: (r.value && r.value.phone) || "" };
+        if (!(await pushAddress(next))) return { ok: false, gone: sessionExpired, message: "couldn't save ur shipping address. try again." };
+        lastShip = { next, phone: (r.value && r.value.phone) || "" };
+        return { ok: true, next, phone: lastShip.phone };
       }
       function lockShipping(next, phone) {
         const a = next.address;
         const lines = [next.name, a.line1, a.line2, `${a.city}, ${a.state} ${a.postal_code}`, phone].filter(Boolean);
         $("[data-ship-lines]").replaceChildren(...lines.flatMap((t, i) => (i ? [document.createElement("br"), t] : [t])));
-        shippingEl.unmount();
+        if (!shipLocked) { try { shippingEl.unmount(); } catch {} }
         $("#shipping-element").hidden = true;
         $("[data-ship-summary]").hidden = false;
-        shipLocked = { phone };
+        shipLocked = { phone, next };
       }
       $("[data-ship-edit]").addEventListener("click", () => {
         if (busy || !shipLocked) return;
@@ -1064,7 +1118,8 @@ const PH_FONTS = `
           if (missing.length) { $("[data-contact-msg]").textContent = `enter ${missing.join(" and ")}`; bad.focus(); return false; }
           const er = await actions.updateEmail(ev);
           if (er.type === "error") { rowOf(email).setAttribute("aria-invalid", "true"); $("[data-contact-msg]").textContent = er.error.message; return false; }
-          const ship = await addressForPay();
+          let ship = await addressForPay();
+          if (!ship.ok && ship.gone && (await renewSession($("[data-ph-ship-msg]")))) ship = await addressForPay();
           if (!ship.ok) { $("[data-ph-ship-msg]").textContent = ship.message; return false; }
           return true;
         }
@@ -1079,6 +1134,7 @@ const PH_FONTS = `
         phNext.disabled = true;
         phNext.classList.add("busy");
         try {
+          if (phStepNow > 1 && sessionOld() && !(await renewSession(stepMsg()))) return;
           for (let k = phStepNow; k < n; k++) {
             if (!(await phCheck(k))) {
               if (k !== phStepNow) phSetStep(k);
@@ -1268,7 +1324,6 @@ const PH_FONTS = `
         const m = String((err && err.message) || "");
         const st = err && err.status;
         if (st === 429 || /too_many_requests/.test(m)) return `too many tries in a row. wait a few minutes, then place ur order again. ${NOT_CHARGED}`;
-        if (st === 409 || /session_not_open|session_not_found|expired|no longer (active|open)/i.test(m)) return `this checkout expired. refresh the page to start again. ${NOT_CHARGED}`;
         if (err instanceof TypeError || /failed to fetch|load failed|networkerror|network request failed/i.test(m)) return `couldn't connect. check ur internet, then try again. ${NOT_CHARGED}`;
         if (/mounted|ready event|not ready/i.test(m)) return `the card form is still loading. wait a second, then try again. ${NOT_CHARGED}`;
         if (/invalid_plan/.test(m)) return `choose a plan, then try again. ${NOT_CHARGED}`;
@@ -1302,8 +1357,16 @@ const PH_FONTS = `
 
         busy = true;
         setPayState();
+        const RENEWED = "this checkout timed out, so we started a fresh one. everything u typed is still here: enter ur card again, then place ur order.";
+        // the session ran out: a new one (the card form is new, so the buyer pays again on purpose)
+        const renewForPay = async () => {
+          if (await renewSession($("[data-pay-msg]"))) throw Object.assign(new Error(RENEWED), { shown: true });
+          throw Object.assign(new Error("renew failed"), { silent: true }); // its message is already on screen
+        };
         try {
+          if (sessionOld()) await renewForPay();
           const ship = await addressForPay();
+          if (!ship.ok && ship.gone) await renewForPay();
           if (!ship.ok) {
             phGoToStepOf($("#shipping-element"));
             $("[data-ph-ship-msg]").textContent = ship.message;
@@ -1355,6 +1418,7 @@ const PH_FONTS = `
             throw Object.assign(new Error("answer_mismatch"), { silent: true }); // its message is on step 1
           }
           if (detailsErr && detailsErr.message === "sold_out") { busy = false; soldOut(); return; }
+          if (detailsErr && isGone(detailsErr)) await renewForPay();
           if (detailsErr || (ur && ur.type === "error")) throw detailsErr || Object.assign(new Error("details update: " + ((ur.error && ur.error.message) || "error")), { status: ur.error && ur.error.status });
 
           // Billing = shipping (as /checkout), so the card box asks for nothing more.
@@ -1365,10 +1429,14 @@ const PH_FONTS = `
           // So /thank-you asks for the Slide's status (with swap: true|false).
           try { sessionStorage.setItem("dc-checkout-product", JSON.stringify({ session_id: sessionId, product: "slide" })); } catch {}
 
-          if (ship.next) lockShipping(ship.next, ship.phone);
+          if (ship.next && !ship.locked) lockShipping(ship.next, ship.phone);
           $("[data-ship-edit]").disabled = true;
           const r = await actions.confirm(shipLocked.phone ? { phoneNumber: shipLocked.phone } : {});
-          if (r.type === "error") throw Object.assign(new Error(r.error.message), { shown: true });
+          if (r.type === "error") {
+            const em = String((r.error && (r.error.code || r.error.type || "")) + " " + ((r.error && r.error.message) || ""));
+            if (sessionGoneText(em)) await renewForPay();
+            throw Object.assign(new Error(r.error.message), { shown: true });
+          }
         } catch (err) {
           console.error("[slidey] pay failed:", err);
           const text = err && err.shown && err.message ? err.message : payReason(err);
