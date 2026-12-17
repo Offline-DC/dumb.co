@@ -505,6 +505,7 @@ const PH_FONTS = `
       let sessionMadeAt = 0;     // when it was made: offline-payments' sessions expire after 60 minutes
       let sessionExpired = false; // offline-payments or Stripe said it's no longer open
       let lastShip = null;       // the last complete shipping address { next, phone }: kept across sessions
+      let confirmTried = false;  // confirm() was called on this session: it may have been paid
       const SESSION_RENEW_MS = 55 * 60 * 1000; // renew a little before the 60 minutes are up
       let checkout = null, actions = null, shippingEl = null, paymentEl = null;
 
@@ -574,7 +575,7 @@ const PH_FONTS = `
         $("#shipping-element").replaceChildren();
         $("#payment-element").replaceChildren();
         checkout = actions = shippingEl = paymentEl = null;
-        session = null; sessionId = null; sessionAnswer = null;
+        session = null; sessionId = null; sessionAnswer = null; confirmTried = false;
         // the address and email go on the new session afresh
         clearTimeout(addressTimer);
         sentAddress = ""; shipNow = null; shipLocked = null; sentEmail = "";
@@ -589,9 +590,10 @@ const PH_FONTS = `
       // the reason on screen in msgEl (sold out: the sold-out screen). A new
       // one replaces a session made for the other answer, or one that has run
       // out; the shipping address typed for the old one goes straight on.
-      async function openSession(msgEl = $("[data-step1-msg]")) {
+      async function openSession(msgEl = $("[data-step1-msg]"), { checked = false } = {}) {
         const answer = answerCode();
         if (actions && sessionAnswer === answer && !sessionStale && !sessionOld()) return true;
+        if (checkout && confirmTried && !checked && !(await oldSessionReplaceable(msgEl))) return false;
         if (checkout) dropSession();
         const gen = ++sessionGen;
         const step1Msg = msgEl;
@@ -611,7 +613,7 @@ const PH_FONTS = `
         }
         if (gen !== sessionGen) return false;
         // The answer changed while that was on its way: it's for the wrong path. Start over for this one.
-        if (answerCode() !== answer) return openSession(msgEl);
+        if (answerCode() !== answer) return openSession(msgEl, { checked: true });
         const co = init({ clientSecret: secret, elementsOptions: { appearance: phAppearance, fonts: phFonts, syncAddressCheckbox: "none" } });
         const ship = co.createShippingAddressElement({ fields: { phone: "always" } });
         ship.mount("#shipping-element");
@@ -643,7 +645,7 @@ const PH_FONTS = `
           return false;
         }
         if (gen !== sessionGen) return false;
-        if (answerCode() !== answer) { dropSession(); return openSession(msgEl); }
+        if (answerCode() !== answer) { dropSession(); return openSession(msgEl, { checked: true }); }
         actions = loaded.actions;
         sessionId = secret.split("_secret_")[0];
         sessionAnswer = answer;
@@ -657,21 +659,48 @@ const PH_FONTS = `
         phRenderNow();
         return true;
       }
-      // The session ran out: is it really gone, or was it paid (then the confirmation is where they belong)?
-      // Then a new one, same answer and colour, everything typed kept.
-      async function renewSession(msgEl) {
-        if (sessionId) {
-          try {
-            const st = await api(`/checkout/slide/session/status?session_id=${encodeURIComponent(sessionId)}`);
-            if (st && st.status === "complete") {
-              location.replace(`${base}thank-you?product=slide&session_id=${encodeURIComponent(sessionId)}`);
-              return false;
-            }
-          } catch { /* can't tell: a new session (nothing is charged without the card again) */ }
+      // Before a session is replaced: was it paid after all? (Stripe can say "no
+      // longer active" about a session that a confirm() just completed.) Paid:
+      // the confirmation is where they belong. Can't tell: it is NOT replaced --
+      // a new session could charge them twice. They're told to check their email,
+      // and "check again" asks once more; everything typed stays.
+      async function oldSessionReplaceable(msgEl) {
+        if (!sessionId) return true;
+        const id = sessionId;
+        let status = null;
+        try {
+          const st = await api(`/checkout/slide/session/status?session_id=${encodeURIComponent(id)}`);
+          status = st && typeof st.status === "string" ? st.status : null;
+        } catch { /* unknown */ }
+        if (status === "complete") {
+          location.replace(`${base}thank-you?product=slide&session_id=${encodeURIComponent(id)}`);
+          return false;
         }
-        sessionExpired = true;
-        return openSession(msgEl);
+        if (status) return true; // "open" or "expired": nothing was paid on it
+        const again = el("button", "sl-link", "check again");
+        again.type = "button";
+        again.addEventListener("click", async () => {
+          if (busy || phChecking) return;
+          again.disabled = true;
+          busy = true; // nothing else (place order, continue) while this asks
+          setPayState();
+          let ok = false;
+          try { ok = await renewSession(msgEl); } finally { busy = false; setPayState(); }
+          // renewed: on the pay step the card has to go in again; elsewhere, carry on
+          if (ok) msgEl.textContent = phStepNow === 4 ? RENEWED : "";
+        });
+        msgEl.replaceChildren("couldn't check ur order. check ur email before trying again. ", again);
+        if (msgEl.offsetParent) msgEl.scrollIntoView({ block: "center", behavior: "smooth" });
+        return false;
       }
+      // The session ran out: a new one, same answer and colour, everything typed
+      // kept -- but only once the old one is known not to have been paid.
+      async function renewSession(msgEl) {
+        if (!(await oldSessionReplaceable(msgEl))) return false;
+        sessionExpired = true;
+        return openSession(msgEl, { checked: true });
+      }
+      const RENEWED = "this checkout timed out, so we started a fresh one. everything u typed is still here: enter ur card again, then place ur order.";
       // where a renewal's trouble is told: on the step the buyer is on
       const stepMsg = () => (phStepNow === 4 ? $("[data-pay-msg]") : phStepNow === 3 ? $("[data-ph-ship-msg]")
         : phStepNow === 2 ? (replacing === "yes" ? swapMsg : $("[data-plan-msg]")) : $("[data-step1-msg]"));
@@ -1119,7 +1148,10 @@ const PH_FONTS = `
           const er = await actions.updateEmail(ev);
           if (er.type === "error") { rowOf(email).setAttribute("aria-invalid", "true"); $("[data-contact-msg]").textContent = er.error.message; return false; }
           let ship = await addressForPay();
-          if (!ship.ok && ship.gone && (await renewSession($("[data-ph-ship-msg]")))) ship = await addressForPay();
+          if (!ship.ok && ship.gone) {
+            if (!(await renewSession($("[data-ph-ship-msg]")))) return false; // its message is on screen
+            ship = await addressForPay();
+          }
           if (!ship.ok) { $("[data-ph-ship-msg]").textContent = ship.message; return false; }
           return true;
         }
@@ -1357,7 +1389,6 @@ const PH_FONTS = `
 
         busy = true;
         setPayState();
-        const RENEWED = "this checkout timed out, so we started a fresh one. everything u typed is still here: enter ur card again, then place ur order.";
         // the session ran out: a new one (the card form is new, so the buyer pays again on purpose)
         const renewForPay = async () => {
           if (await renewSession($("[data-pay-msg]"))) throw Object.assign(new Error(RENEWED), { shown: true });
@@ -1431,6 +1462,7 @@ const PH_FONTS = `
 
           if (ship.next && !ship.locked) lockShipping(ship.next, ship.phone);
           $("[data-ship-edit]").disabled = true;
+          confirmTried = true; // from here on, this session may get paid
           const r = await actions.confirm(shipLocked.phone ? { phoneNumber: shipLocked.phone } : {});
           if (r.type === "error") {
             const em = String((r.error && (r.error.code || r.error.type || "")) + " " + ((r.error && r.error.message) || ""));

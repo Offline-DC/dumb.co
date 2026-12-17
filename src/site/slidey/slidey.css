@@ -609,3 +609,5 @@
     /* dev server only, PUBLIC_ORDER_API_URL unset: can't miss it */
     .sl-dev-warn{position:sticky; top:0; z-index:10; margin:0; padding:12px 24px; background:#df1b41; color:#fff; font:700 15px/1.4 -apple-system, BlinkMacSystemFont, sans-serif;}
     .sl-dev-warn code{font-weight:800;}
+    /* "check again" inside an error line (an order whose status couldn't be read) */
+    .msg .sl-link{flex:none; padding:0; white-space:nowrap; font-size:inherit; color:inherit;}
