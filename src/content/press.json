@@ -1,5 +1,6 @@
 {
-  "heading": "Press",
+  "heading": "Dumbphone 2 reviews and press",
+  "sub": "see how journalists have covered dumb.co and its flip phone, including hands-on reviews of the dumbphone 2 and stories about Month Offline. for press inquiries, email afreka@dumb.co.",
   "contact_email": "afreka@dumb.co",
   "items": [
     {
@@ -374,5 +375,7 @@
       "hidden": false,
       "id": "Eater 2025"
     }
-  ]
+  ],
+  "more_heading": "What reviewers say about the dumbphone 2",
+  "more": "VICE took the dumbphone 2 out for a hands-on test to see how a flip phone handles everyday errands and staying in touch. Read the [VICE dumbphone 2 review](https://www.vice.com/en/via/dumb-co-dumbphone-2-review/), then check the [dumbphone 2 FAQ](/faq) for specifics on setup and syncing. If it sounds like your kind of flip phone, see [the dumbphone 2 in the shop](/shop).\n\nSome of the coverage goes back to the experiment that started it all. Read [how Month Offline led to dumb.co](/about), or see [photos from the New York gathering](/memories) if you want a view of the challenge in practice."
 }

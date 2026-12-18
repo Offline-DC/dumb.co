@@ -1,7 +1,7 @@
 ---
 /* contact.exe -- support details from src/content/settings.json */
 import { COPY } from "../lib/content";
-import { DOTS_EDGE } from "../lib/html";
+import { DOTS_EDGE, paras, rich } from "../lib/html";
 const c = COPY.contact;
 const tel = c.support_phone.replace(/[^\d+]/g, "");
 /* the page's h1 only in the window (Site.astro); h2 in the <template>s */
@@ -9,6 +9,7 @@ const H = Astro.props.h1 ? "h1" : "h2";
 ---
 <div class="contact-ground">
   <H class="sec-h" data-page-h="h2">{c.contact_heading}</H>
+  {c.contact_sub && <p class="contact-sub" set:html={rich(c.contact_sub)} />}
   <div class="contact-card support">
     <div class="dots" set:html={DOTS_EDGE()} />
     <div class="cc-head">
@@ -25,4 +26,10 @@ const H = Astro.props.h1 ? "h1" : "h2";
       </div>
     )}
   </div>
+  {(c.contact_more_heading || c.contact_more) && (
+    <div class="contact-more">
+      {c.contact_more_heading && <h2 class="more-h">{c.contact_more_heading}</h2>}
+      <Fragment set:html={paras(c.contact_more)} />
+    </div>
+  )}
 </div>

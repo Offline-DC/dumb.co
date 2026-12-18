@@ -1,6 +1,7 @@
 {
-  "heading": "FAQ",
-  "sub": "frequently asked questions.",
+  "heading": "What is a dumb phone?",
+  "sub": "a dumbphone is a phone built around calls and texts, usually with fewer apps than a smartphone. the dumbphone 2 adds tools like maps and rideshare. you can use it on its own or pair it with your smartphone on a compatible plan.",
+  "more_heading": "Dumb phone setup and troubleshooting",
   "general_tab": "General",
   "tech_tab": "Tech Help",
   "videos_tab": "Phone Demo",
@@ -12,22 +13,25 @@
       "hidden": false
     },
     {
-      "question": "plan details",
+      "question": "what plans are available for the dumbphone 2?",
       "answer": "the dumbphone 2 comes with its own SIM and associated phone plan. alternate SIM cards and phone plans are not supported on the dumbphone and are incompatible with our custom dumbOS.\n\nwhen you order your dumbphone 2 at checkout, you’ll pick the plan that best fits your lifestyle. change anytime as your journey evolves.\n\nall plans come with unlimited calls and texts in the U.S. and 1GB of data per month.\n\n**dumb — $25.99/mo + tax** (for the music streaming lovers)\ncompanion compatible, forwards calls & texts, contacts sync, smart music (spotify + apple music compatible), whatsapp, signal, rideshare, 2FA, maps, alarm clock, camera, recorder, weather, internal MP3.\n\n**dumber — $20.99/mo + tax** (most popular plan)\ncompanion compatible, forwards calls & texts, contacts sync, whatsapp, signal, rideshare, 2FA, maps, alarm clock, camera, recorder, weather, internal MP3.\n\n**dumbest — $15.99/mo + tax** (for those ready to ditch their smartphone completely)\nrideshare, 2FA, maps, alarm clock, camera, recorder, weather, internal MP3.",
       "category": "general",
-      "hidden": false
+      "hidden": false,
+      "slug": "plan-details"
     },
     {
-      "question": "how does syncing work?",
+      "question": "how does the dumbphone 2 sync with my smartphone?",
       "answer": "the syncing feature is **only** included with the dumb and dumber plans. \n\nchoosing to sync the dumbphone 2 with your smartphone allows texts and calls to be forwarded to your dumbphone. due to current tech, outgoing calls are made from your dumbphone's number, while all incoming calls can be forwarded to your dumbphone. when texting from your dumbphone via smart txt, non-dumbphone users won't be able to tell the difference.",
       "category": "general",
-      "hidden": false
+      "hidden": false,
+      "slug": "how-does-syncing-work"
     },
     {
-      "question": "do i need a second phone number?",
+      "question": "do i need a separate number for my dumb phone?",
       "answer": "if you plan to continue using your smartphone, you **DO** need to get a secondary number. transferring your phone number will end active service on your current device.",
       "category": "general",
-      "hidden": false
+      "hidden": false,
+      "slug": "do-i-need-a-second-phone-number"
     },
     {
       "question": "do i have to sync with my smartphone?",
@@ -42,28 +46,32 @@
       "hidden": false
     },
     {
-      "question": "is sideloading supported?",
+      "question": "does the dumbphone 2 support sideloading?",
       "answer": "while possible, we do not support sideloading on the dumbphone. this can disrupt or cause irreversible damage to the dumbOS and slow down core functionality. our dumbOS software has been custom built and optimized for the dumbphone 2 hardware. sideloading can wipe the software and requires a replacement phone. **dumb.co does not provide technical support for personal sideloading.**",
       "category": "general",
-      "hidden": false
+      "hidden": false,
+      "slug": "is-sideloading-supported"
     },
     {
-      "question": "questions about personal data + security",
+      "question": "how does the dumbphone 2 handle personal data and security?",
       "answer": "the dumbphone supports end-to-end encryption via smart txt, whatsapp, signal, type sync, and contact sync. with these apps and services, we do not log, store, or have access to message content or personal information. regular texts and calls work just like they do on any phone.",
       "category": "general",
-      "hidden": false
+      "hidden": false,
+      "slug": "questions-about-personal-data-security"
     },
     {
-      "question": "how does signal work on the phone?",
+      "question": "how does Signal work on the dumbphone 2?",
       "answer": "the dumbphone 2 links to your existing signal account as a secondary device, using the same linked-device flow as signal desktop. keys and messages remain on the phone and communicate directly with signal’s service without passing through our infrastructure.\n\nwe’re happy to answer any other questions about signal on the dumbphone 2 – just reach out to us at support@dumb.co",
       "category": "general",
-      "hidden": false
+      "hidden": false,
+      "slug": "how-does-signal-work-on-the-phone"
     },
     {
-      "question": "what are the phone hardware specs?",
+      "question": "what are the dumbphone 2 hardware specs?",
       "answer": "the dumbphone 2 is a modified and custom phone based on a TCL flip 2.\n\nspecs: 4G LTE, wi-fi, bluetooth, 2.8-inch internal display, 2 MP rear camera, 3.5mm jack, USB type-C, microSD support up to 128 GB.",
       "category": "general",
-      "hidden": false
+      "hidden": false,
+      "slug": "what-are-the-phone-hardware-specs"
     },
     {
       "question": "can i cancel anytime?",
@@ -78,14 +86,15 @@
       "hidden": false
     },
     {
-      "question": "how do i set up my dumbphone 2?",
+      "question": "how do i set up my dumb phone?",
       "answer": "1. choose your phone plan when you order the dumbphone at checkout.\n2. when your dumbphone 2 is delivered, check your inbox for an email from [support@dumb.co](mailto:support@dumb.co) with activation steps.\n3. once you’ve gone through those steps, turn on your dumbphone by holding the red button. walk through the onboarding steps on your dumbphone!\n\nthe phone plan starts when u activate it. the first charge to your credit card on file is 8 business days after your dumbphone has shipped.",
       "category": "tech",
       "group": "setup",
-      "hidden": false
+      "hidden": false,
+      "slug": "how-do-i-set-up-my-dumbphone-2"
     },
     {
-      "question": "how do i put my current number on the dumbphone? should i?",
+      "question": "how do i transfer my current number to the dumbphone 2? should i?",
       "answer": "if you transfer your phone number to the dumbphone, your service will be cancelled on your current phone. we do not advise this if you intend to continue using your smartphone or are new to the dumbphone lifestyle. in these cases you need to get a new number.\n\nif you're ready to make the jump, you'll need to contact your current phone carrier and request your account number and transfer PIN to keep your current phone number on the dumbphone.",
       "category": "tech",
       "group": "setup",
@@ -100,11 +109,12 @@
       "hidden": false
     },
     {
-      "question": "does the dumbphone support google voice?",
+      "question": "does the dumbphone 2 support Google Voice?",
       "answer": "the dumbphone does not support syncing with smartphones on google voice plans.",
       "category": "tech",
       "group": "setup",
-      "hidden": false
+      "hidden": false,
+      "slug": "does-the-dumbphone-support-google-voice"
     },
     {
       "question": "can i do the companion setup without using the dumb down app?",
@@ -114,11 +124,12 @@
       "hidden": false
     },
     {
-      "question": "SIM doesn't register on dumbphone",
+      "question": "what should i do if my SIM doesn’t register on the dumbphone 2?",
       "answer": "1. on the registration error screen on the dumbphone, use the up button + OK button to select skip.\n2. go to all apps → updates and install the latest update.\n3. if you don’t see an update, turn airplane mode on, then off, and check again.\n4. once updated, dial #686#. if the call connects, your dumbphone is successfully set up.\n\nif the above does not work, contact us at support@dumb.co.",
       "category": "tech",
       "group": "setup",
-      "hidden": false
+      "hidden": false,
+      "slug": "sim-doesnt-register-on-dumbphone"
     },
     {
       "question": "does my smartphone have to be on for syncing to work?",
@@ -128,11 +139,12 @@
       "hidden": false
     },
     {
-      "question": "can i put my current phone number on the dumbphone?",
+      "question": "can i keep my current number when switching to a dumb phone?",
       "answer": "**transferring your phone number will cancel the service on your current phone.** after the transfer finishes, the number will only work on your dumbphone.\n\n**do not choose this option if you want to keep service on your smartphone.**",
       "category": "tech",
       "group": "general",
-      "hidden": false
+      "hidden": false,
+      "slug": "can-i-put-my-current-phone-number-on-the-dumbphone"
     },
     {
       "question": "i'm not getting alerts for text notifications and can't hear my ringtone sounds",
@@ -156,32 +168,36 @@
       "hidden": false
     },
     {
-      "question": "can i download my own music?",
+      "question": "can i download my own music to the dumbphone 2?",
       "answer": "yes! the dumbphone can serve as your personal MP3 player. you can download music within our native music application or insert a micro SD card.",
       "category": "tech",
       "group": "general",
-      "hidden": false
+      "hidden": false,
+      "slug": "can-i-download-my-own-music"
     },
     {
-      "question": "does the dumbphone support carplay?",
+      "question": "does the dumbphone 2 support CarPlay?",
       "answer": "you can play music through your car's speakers by connecting the dumbphone via bluetooth. it does not connect to carplay.",
       "category": "tech",
       "group": "general",
-      "hidden": false
+      "hidden": false,
+      "slug": "does-the-dumbphone-support-carplay"
     },
     {
-      "question": "is email supported on the dumbphone?",
+      "question": "does the dumbphone 2 support email?",
       "answer": "the dumbphone does not support email. we know email is important to a lot of people, but leaving it out is one of the most intentional choices we made.\n\nwe want to move away from supercomputer expectations, so we've developed a communication device with a few essentials that helps lead people to decreased screen time and fewer notifications. the dumbphone is built to handle the essentials without becoming another device that's constantly pulling for your attention. for us, email crosses that line.",
       "category": "tech",
       "group": "general",
-      "hidden": false
+      "hidden": false,
+      "slug": "is-email-supported-on-the-dumbphone"
     },
     {
-      "question": "does the dumbphone have a digital wallet or support banking apps?",
+      "question": "does the dumbphone 2 have a digital wallet or support banking apps?",
       "answer": "the dumbphone 2 does not currently have a digital wallet or support any banking apps. having a dumbphone asks for lifestyle change in certain areas. for payments, we recommend going old school and carrying a wallet with physical cards and cash.\n\nif your bank requires multi-factor authentication, make sure it is SMS-enabled, so you do not need to grant approval through the app.",
       "category": "tech",
       "group": "general",
-      "hidden": false
+      "hidden": false,
+      "slug": "does-the-dumbphone-have-a-digital-wallet-or-support-banking-apps"
     },
     {
       "question": "i'm getting an influx of spam calls + texts",
@@ -198,11 +214,12 @@
       "hidden": false
     },
     {
-      "question": "weak battery or phone randomly shutting off",
+      "question": "what should i do if my dumb phone has a weak battery or keeps shutting off?",
       "answer": "we are constantly improving the battery given all the features we've added to a dumbphone! try the steps below:\n\n1. go to all apps → updates and install the latest update.\n2. restart the phone.\n3. give 1-2 days to see if there is any improvement.\n4. if you do not notice any improvement, contact us at [support@dumb.co](mailto:support@dumb.co).",
       "category": "tech",
       "group": "general",
-      "hidden": false
+      "hidden": false,
+      "slug": "weak-battery-or-phone-randomly-shutting-off"
     },
     {
       "question": "what is porting a number?",
@@ -226,11 +243,12 @@
       "hidden": false
     },
     {
-      "question": "i'm having issues with call forwarding",
+      "question": "how do i troubleshoot call forwarding on the dumbphone 2?",
       "answer": "make sure the dumb down app is completely up to date and that the selected forward setting is LIVE. if you're still having issues you can reset your forwarding setting by switching to smartphone only, verifying, and switching back to your preferred forwarding setting.",
       "category": "tech",
       "group": "syncing",
-      "hidden": false
+      "hidden": false,
+      "slug": "im-having-issues-with-call-forwarding"
     },
     {
       "question": "iphone: smart txt isn't syncing all messages",
@@ -296,11 +314,12 @@
       "hidden": false
     },
     {
-      "question": "contacts aren't syncing at all or only partially synced",
+      "question": "why aren’t all my contacts syncing to the dumbphone 2?",
       "answer": "this usually means your smartphone needs to be linked again.\n\n1. in the dumb down app, go to **configuration and unlink your smartphone.**\n2. on your dumbphone, go to **all apps → device setup**.\n3. on the pairing page, enter the code from your smartphone.\n4. **link your smartphone again** and let your contacts sync.",
       "category": "tech",
       "group": "contact sync",
-      "hidden": false
+      "hidden": false,
+      "slug": "contacts-arent-syncing-at-all-or-only-partially-synced"
     },
     {
       "question": "i'm getting a green spinning wheel when trying to access WhatsApp, and it's being really buggy",
@@ -331,11 +350,12 @@
       "hidden": false
     },
     {
-      "question": "how can i easily get photos from my dumbphone to my smartphone?",
+      "question": "how do i send photos from my dumb phone to my smartphone?",
       "answer": "if you don't want the hassle of downloading software onto your computer to retrieve photos or videos, you can simply text them to your smartphone number! all you need to do is:\n\n1. open your camera and view the gallery.\n2. slide through the photos you're looking to send, select 'options' → share → messages.",
       "category": "tech",
       "group": "mp3",
-      "hidden": false
+      "hidden": false,
+      "slug": "how-can-i-easily-get-photos-from-my-dumbphone-to-my-smartphone"
     },
     {
       "question": "is your 2FA application compatible with my school or job's required authentication?",
@@ -345,5 +365,6 @@
       "hidden": false
     }
   ],
+  "more_outro": "still deciding? see what comes with the dumbphone 2 [in the shop](/shop).",
   "videos": []
 }
