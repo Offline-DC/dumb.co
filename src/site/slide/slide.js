@@ -25,7 +25,8 @@ function slidePage(F) {
   const { $, api } = F;
   const S = CFG.slide;
   const $$ = (sel) => [...document.querySelectorAll(sel)];
-  const SHIP_LINE = "shipment expected late January or early February.";
+  const SHIP_WHEN = "shipment expected late January or early February";
+  const SHIP_LINE = `${SHIP_WHEN}.`;
   const SESSION_RENEW_MS = 55 * 60 * 1000; // offline-payments' sessions last 60 minutes: renew a little before
   const RENEWED = "this checkout timed out, so we started a fresh one. everything u typed is still here: enter ur card again, then place ur order.";
   const NOT_CHARGED = "ur card hasn't been charged.";
@@ -449,8 +450,9 @@ function slidePage(F) {
     onStep: (n) => { if (n === 4 && !F.busy) payMsg.textContent = ""; }, // a message from an earlier try doesn't greet them
     // our own name: the session starts on one SKU's price until Pay picks the colour's
     phoneName: () => `dumbphone slide${colour ? ` · ${colour}` : ""}`,
-    // the shipping date: on the phone card only
+    // the shipping date: on the phone card, and under "shipping" in the summaries
     phoneLines: () => [F.el("p", "ph-weak", phoneLine()), F.el("p", "ph-weak sl-ship", SHIP_LINE)],
+    shipNote: () => SHIP_WHEN,
     phoneImage: (size) => {
       const [w, h] = DIMS[size] || DIMS.small;
       const pic = F.img((S.PHOTOS[colour] || S.PHOTOS.black)[size] || S.PHOTOS.black.small, w, h);
@@ -536,6 +538,10 @@ function slidePage(F) {
           lastShip = { next: { name: v.name, address: { line1: a.line1, line2: a.line2 || "", city: a.city, state: a.state, postal_code: a.postal_code, country: a.country } }, phone: v.phone || "" };
         }
       });
+      // dumb.co/slide?type=pink (or black) starts with that colour picked;
+      // anything else, or nothing, starts with none, as before
+      const asked = String(new URLSearchParams(location.search).get("type") || "").trim().toLowerCase();
+      if (!colour && swatches.some((b) => b.dataset.colour === asked)) setColour(asked);
       // an answer the browser kept from before a reload counts
       const kept = answerRadios.find((r) => r.checked);
       if (kept) setReplacing(kept.value);
