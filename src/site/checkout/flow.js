@@ -1517,7 +1517,7 @@ function createCheckoutFlow(CFG, page) {
       let phShipRegular = null; // { amt, text }: the last regular shipping rate seen
       // "shipping", with when it ships on a line under it, as the plan row's
       // "starting 8 days after shipping": the Dumbphone 2's, or the page's own
-      const SHIP_NOTE = "ships in 5-7 business days";
+      const SHIP_NOTE = "expect in 5-7 business days";
       function shipLabel() {
         const note = hk.shipNote ? hk.shipNote() : SHIP_NOTE;
         if (!note) return "shipping";
