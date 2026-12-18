@@ -452,6 +452,7 @@
       .ph-item > img{flex:none; display:block; object-fit:cover;}
       .ph-item .ph-item-text{flex:1 0 0; min-width:0; display:flex; flex-direction:column; gap:4px;}
       .ph-indent{padding-left:80px;}
+      .ph-ship-label{display:flex; flex-direction:column; gap:4px;}
       .ph-thumb{flex:none; width:36px; display:grid; place-items:center;}
       .ph-thumb img{display:block; width:36px; height:auto; object-fit:cover;}
       .ph-divider{height:1px; border-radius:2px; background:var(--ph-divider);}

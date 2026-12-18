@@ -16,6 +16,7 @@
  *   checkPhone(), checkStep2()  leaving step 1 / step 2 (null: the plan check as usual)
  *   noPlan()          no plan on this path: none asked for, shown or sent
  *   phoneName(li), phoneLines(), phoneImage("small"|"large"|"thumb"), summaryNoPlan()
+ *   shipNote()        the line under "shipping" saying when it ships (default SHIP_NOTE)
  *   beforeGo(n), onStep(n), ready()
  *   addressFailed(ship, msgEl) → "retry" | "stop" | undefined
  *   payCheck(bad), beforePay(), detailsBody(body), detailsFailed(err, ur),
@@ -540,7 +541,7 @@ function createCheckoutFlow(CFG, page) {
         // Tax only means something once Stripe has an address to work from.
         const taxText = money(t.taxExclusive);
         const taxEl = $("[data-tax]");
-        const haveTax = !!(s.shippingAddress && taxText);
+        const haveTax = taxShown(s, t);
         taxEl.textContent = haveTax ? taxText : "Enter address to calculate";
         taxEl.classList.toggle("muted", !haveTax);
 
@@ -1514,6 +1515,16 @@ function createCheckoutFlow(CFG, page) {
       // price is the one this session showed before the code, never a guess;
       // a gift card's $1 processing fee is still charged, so it keeps its row.
       let phShipRegular = null; // { amt, text }: the last regular shipping rate seen
+      // "shipping", with when it ships on a line under it, as the plan row's
+      // "starting 8 days after shipping": the Dumbphone 2's, or the page's own
+      const SHIP_NOTE = "ships in 5-7 business days";
+      function shipLabel() {
+        const note = hk.shipNote ? hk.shipNote() : SHIP_NOTE;
+        if (!note) return "shipping";
+        const box = el("span", "ph-ship-label");
+        box.append(el("span", null, "shipping"), el("span", "ph-weak", note));
+        return box;
+      }
       function phShipRows(s, t, opt, isFee) {
         const amt = minor(t.shippingRate);
         const now = tidy(money(t.shippingRate));
@@ -1527,16 +1538,16 @@ function createCheckoutFlow(CFG, page) {
           return box;
         };
         if (isFee) return [
-          row("shipping", phShipRegular ? struck("free") : "free", "ph-indent"),
+          row(shipLabel(), phShipRegular ? struck("free") : "free", "ph-indent"),
           row((opt.displayName || "processing fee").toLowerCase(), now, "ph-indent"),
         ];
-        if (coded && amt != null && phShipRegular && amt < phShipRegular.amt) return [row("shipping", struck(amt === 0 ? "free" : now), "ph-indent")];
+        if (coded && amt != null && phShipRegular && amt < phShipRegular.amt) return [row(shipLabel(), struck(amt === 0 ? "free" : now), "ph-indent")];
         // free shipping reads "free" (Figma 1768:5990), not "$0"
-        return [row("shipping", amt === 0 ? "free" : now || "–", "ph-indent")];
+        return [row(shipLabel(), amt === 0 ? "free" : now || "–", "ph-indent")];
       }
       const row = (label, value, cls) => {
         const r = el("div", "ph-row" + (cls ? " " + cls : ""));
-        const a = el("span", null, label);
+        const a = typeof label === "string" ? el("span", null, label) : label; // a label may be a node (shipLabel)
         r.append(a, typeof value === "string" ? el("span", "ph-nowrap", value) : value); // a price stays on one line
         return r;
       };
@@ -1653,7 +1664,7 @@ function createCheckoutFlow(CFG, page) {
         const opt = s.shipping && s.shipping.shippingOption;
         const isFee = !!(opt && /processing fee/i.test(opt.displayName || ""));
         const taxText = money(t.taxExclusive);
-        const haveTax = !!(s.shippingAddress && taxText);
+        const haveTax = taxShown(s, t);
         const tags = (notes, opts) => phTags(s, notes, opts);
         const anyCode = !!((s.discountAmounts || []).find((d) => d.promotionCode) || planPromo);
         if (phPromo) phPromo.hidden = anyCode; // the "add promotion code" button goes once a code is on
@@ -1858,9 +1869,22 @@ function createCheckoutFlow(CFG, page) {
         return code ? US_STATES[code] || code : "";
       }
       function taxesLabel(s) {
-        const a = s && s.shippingAddress && (s.shippingAddress.address || s.shippingAddress);
+        const a = (s && s.shippingAddress && (s.shippingAddress.address || s.shippingAddress)) || formAddress();
         const name = a && stateName(a.state);
         return name ? `taxes (${name})` : "taxes";
+      }
+      // The address typed so far (the session gets it only once the name is in too).
+      function formAddress() {
+        const v = shipNow && shipNow.value;
+        return (v && v.address) || null;
+      }
+      // Is there a tax to show? Once the address is on the session, yes. Before
+      // that, Stripe already prices the tax from the address form while the name
+      // is still empty: then the subtotal has the tax in it, and the taxes row
+      // shows it too, instead of "taxes will be calculated based on ur address".
+      function taxShown(s, t) {
+        if (!money(t.taxExclusive)) return false;
+        return !!s.shippingAddress || (minor(t.taxExclusive) || 0) > 0;
       }
       const planTax = new Map(); // "plan|address" → { state, tax, total }
       function planTaxFor(plan, s) {
