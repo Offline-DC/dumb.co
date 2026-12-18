@@ -105,9 +105,11 @@ const COLOURS = [
   { colour: "pink", swatch: [phSwPink, phSwPinkOn] },
   { colour: "black", swatch: [phSwBlack, phSwBlackOn] },
 ];
+// "No" first: most buyers are getting a new phone. Both stay unpicked: the
+// question is required.
 const ANSWERS = [
-  ["yes", "Yes", "move ur SIM over, keep ur plan and number"],
-  ["no", "No", "a new phone with its own SIM"],
+  ["no", "No, it’s a new phone", "a new phone with its own SIM. u pick a plan next.", "most common"],
+  ["yes", "Yes, it’s replacing my Dumbphone 2", "move ur SIM over and keep ur plan and number. we text u a code to check.", null],
 ];
 
 /* The script: /checkout's (src/site/checkout/flow.js) with the Slide's hooks. */
@@ -161,18 +163,18 @@ const script = checkoutScript(
         <section class="sl-q ph-only" data-ph-in="1" aria-labelledby="sl-q-title">
           <h3 class="ph-h3" id="sl-q-title">Are you replacing your Dumbphone 2?</h3>
           <div class="plans" role="radiogroup" aria-labelledby="sl-q-title" aria-describedby="sl-q-hint" aria-required="true">
-            {ANSWERS.map(([v, label, line]) => (
+            {ANSWERS.map(([v, label, line, tag]) => (
               <label class="plan">
                 <input type="radio" name="replacing" value={v} />
                 <span class="ph-radio" aria-hidden="true"><img class="off" src={phIcon.radioOff} alt="" width="48" height="48" /><img class="on" src={phIcon.radioOn} alt="" width="48" height="48" /></span>
                 <span class="plan-main">
-                  <span class="plan-head"><span class="plan-tier">{label}</span></span>
+                  <span class="plan-head"><span class="plan-tier">{label}{tag && <span class="sl-common">{tag}</span>}</span></span>
                   <span class="plan-line">{line}</span>
                 </span>
               </label>
             ))}
           </div>
-          <p class="ph-sub" id="sl-q-hint">Yes means you’ll move your SIM from your Dumbphone 2 to the Slide and keep your plan and number. Buying for someone else or adding a line? Choose No.</p>
+          <p class="ph-sub" id="sl-q-hint">Buying for someone else or adding a line? Choose No.</p>
           <p class="msg" data-replacing-msg aria-live="polite"></p>
           <p class="msg" data-step1-msg role="alert"></p>
         </section>
@@ -235,7 +237,7 @@ const script = checkoutScript(
           <ShippingGroup />
 
           <PayGroup>
-            <p class="terms" data-ph-in="4" data-slide-path-only="yes">You’ll be charged $95 plus shipping and tax now. No monthly charge.<br />By confirming your payment, you allow Offline DC Inc. to charge you for this payment in accordance with their terms.</p>
+            <p class="terms" data-ph-in="4" data-slide-path-only="yes">You’ll be charged $95 plus tax now, with free shipping. No monthly charge.<br />By confirming your payment, you allow Offline DC Inc. to charge you for this payment in accordance with their terms.</p>
             <p class="terms" data-ph-in="4" data-slide-path-only="no">By confirming your payment, you allow Offline DC Inc. to charge you for this payment and future payments in accordance with their terms.</p>
           </PayGroup>
         </form>

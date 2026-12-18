@@ -6,10 +6,10 @@
     /* colour: like the case card's swatches, under the phone card */
     .sl-colours{display:flex; flex-direction:column; gap:8px; padding:16px; border:1px solid var(--ph-stroke); border-radius:16px;}
     .sl-colours .ph-swatches{margin-left:-8px;}
-    /* the question: plan cards' look; side by side wider up */
+    /* the question: plan cards' look, stacked, "No" (the usual answer) first with a "most common" tag */
     .sl-q{display:flex; flex-direction:column; gap:16px;}
     .sl-q .plans{display:flex; flex-direction:column; gap:12px;}
-    @media not all and (max-width:600px){ .sl-q .plans{flex-direction:row;} .sl-q .plan{flex:1 0 0;} }
+    .sl-common{display:inline-block; margin-left:8px; padding:2px 8px; border-radius:10px; background:var(--ph-sunscreen); color:var(--ph-strong); font-weight:400; font-size:12px; line-height:16px; vertical-align:1px; white-space:nowrap;}
     /* verify (step 2 on "Yes") */
     .sl-verify{display:flex; flex-direction:column; gap:16px; max-width:520px;}
     .sl-field{display:flex; flex-direction:column; gap:12px;}
