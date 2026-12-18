@@ -18,6 +18,7 @@ import { lines } from "./lib/html";
 import { NAV, EXE, BLEED, type SectionKey } from "./nav";
 import Section from "./Section.astro";
 import Analytics from "./Analytics.astro";
+import Ecommerce from "./Ecommerce.astro";
 import Confirmation from "./Confirmation.astro";
 /* public/fonts.css, inlined: as a <link> it blocked the first paint and the
    Helvetica file could only start once it had arrived (Oct 28 audit) */
@@ -177,8 +178,27 @@ if (section === "shop") ld.push({
   {COPY.site.share_image_alt && <meta name="twitter:image:alt" content={COPY.site.share_image_alt} />}
   <script type="application/ld+json" set:html={JSON.stringify(ld.length === 1 ? ld[0] : ld).replace(/</g, "\\u003c")} />
 
-  {/* not on the confirmation: its address carries the Stripe session ID */}
-  {!confirm && <Analytics />}
+  {/* The confirmation's address carries the Stripe session ID (?session_id=
+      cs_...). It's moved into this tab's sessionStorage and taken out of the
+      address HERE, before Analytics, so GA and GTM never see it (they read
+      the address once their scripts have loaded, which is after this).
+      Confirmation.astro reads it back. The page then sends a page_view and
+      the GA4 purchase event (Ecommerce.astro). */}
+  {confirm && (
+    <script is:inline>
+      (function () {
+        var p = new URLSearchParams(location.search), id = p.get("session_id");
+        if (!id) return;
+        window.dcConfirmationSession = id; // in case sessionStorage is off
+        try { sessionStorage.setItem("dc-confirmation-session", id); } catch (e) {}
+        p.delete("session_id");
+        var rest = p.toString();
+        try { history.replaceState(history.state, "", location.pathname + (rest ? "?" + rest : "") + location.hash); } catch (e) {}
+      })();
+    </script>
+  )}
+  <Analytics />
+  <Ecommerce />
 </head>
 <body>
   <div id="app">

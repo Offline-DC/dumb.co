@@ -1,0 +1,136 @@
+---
+/* GA4 ecommerce events, for Electric Orange's GTM tag (EO's "GA4 Ecommerce
+   Data Layer Implementation", Dec 11 2026). The site pushes each event; one
+   GA4 Event tag in GTM (trigger: custom event
+   ^(view_item|add_to_cart|begin_checkout|purchase)$) sends them to GA4.
+
+   Pushed to window.gtmDataLayer, GTM's own data layer -- NOT window.dataLayer,
+   which belongs to the gtag.js that loads GA directly (see Analytics.astro).
+   GTM reads gtmDataLayer because its snippet is loaded with l=gtmDataLayer, so
+   triggers and data-layer variables in the container work as usual. Where GTM
+   doesn't load (Do Not Track / Global Privacy Control, preview and local
+   builds) the pushes just sit in the array and nothing is sent; in dev they're
+   there to inspect: window.gtmDataLayer in the console.
+
+   Where each one fires. dumb.co sells one phone with no cart, and its
+   checkout pages (/checkout, /slide) load no analytics because they take
+   payment, so the doc's cart steps map onto the site like this:
+     view_item       shop.exe opens (/shop, or moving to it in place):
+                     site.js openSection, once per visit to the section
+     add_to_cart     a "buy" link to /checkout is pressed: the phone goes
+     begin_checkout  into the order as the buyer leaves for the checkout
+                     (buy-now, so both at once, add_to_cart first)
+     purchase        /thank-you, once offline-payments says the session is
+                     paid (Confirmation.astro), from the order it reads off
+                     Stripe -- never from the address or the browser.
+                     Once per session ID (localStorage), so a reload or a
+                     return visit doesn't count it again.
+   Not tracked: case add-ons and plan picks made ON the checkout page, and
+   entries to /checkout that don't come from a link on these pages (the /quiz
+   result button, gift-card QR codes, links in emails). Those orders still
+   send purchase.
+
+   Item IDs match offline-payments' GET /checkout/session/status, which names
+   each line item for this (routes/checkout.js statusSummary): dumbphone-2,
+   dumbphone-2-case (variant: the colour), dumbphone-slide (variant: the
+   colour); anything else, its Stripe product ID. Amounts are dollars, USD.
+   purchase value is merchandise after discounts, without tax or shipping
+   (EO's revenue definition); tax and shipping go in their own fields. */
+import { COPY } from "./lib/content";
+
+const price = Number(String(COPY.shop.price ?? "").replace(/[^0-9.]/g, "")) || 0;
+const PHONE = { item_id: "dumbphone-2", item_name: "dumbphone 2", item_category: "phone", price };
+---
+<script is:inline define:vars={{ PHONE }}>
+  window.dcEcommerce = (function () {
+    var LAYER = "gtmDataLayer";
+    var BRAND = "Dumb";
+    var CATEGORY = { "dumbphone-2": "phone", "dumbphone-slide": "phone", "dumbphone-2-case": "accessory" };
+
+    function push(event, ecommerce, extra) {
+      var l = (window[LAYER] = window[LAYER] || []);
+      l.push({ ecommerce: null }); // so no item data carries over from the last event
+      l.push(Object.assign({ event: event, ecommerce: ecommerce }, extra || {}));
+    }
+    function phoneItem() {
+      return Object.assign({ item_brand: BRAND }, PHONE, { quantity: 1 });
+    }
+    function phoneEcommerce() {
+      return { currency: "USD", value: PHONE.price, items: [phoneItem()] };
+    }
+    var cents = function (n) { return Math.round(Number(n) || 0) / 100; };
+
+    /* true once GTM's script has actually run (it isn't loaded at all when
+       the visitor has opted out, or off dumb.co) */
+    function gtmLoaded() {
+      var g = window.google_tag_manager;
+      if (!g) return false;
+      for (var k in g) if (/^GTM-/.test(k)) return true;
+      return false;
+    }
+
+    function viewItem() {
+      push("view_item", phoneEcommerce());
+    }
+
+    /* add_to_cart + begin_checkout; done() runs once GTM has sent them, or
+       after 1s if it hasn't (blocked, slow), so leaving is never held up */
+    function beginCheckout(done) {
+      var called = false;
+      var finish = function () { if (!called) { called = true; if (done) done(); } };
+      push("add_to_cart", phoneEcommerce());
+      push("begin_checkout", phoneEcommerce(), { eventCallback: finish, eventTimeout: 1000 });
+      setTimeout(finish, 1000);
+    }
+
+    /* s: GET /checkout[/slide]/session/status's answer, already known paid */
+    function purchase(sessionId, s) {
+      var key = "ga4_purchase_" + sessionId;
+      try { if (localStorage.getItem(key)) return; } catch (e) {}
+      var items = (s.items || []).map(function (li) {
+        var q = Number(li.quantity) || 1;
+        var it = {
+          item_id: li.item_id || li.name || "unknown",
+          item_name: li.item_name || li.name || "",
+          item_brand: BRAND,
+          price: cents((Number(li.amount) || 0) / q),
+          quantity: q,
+        };
+        if (CATEGORY[it.item_id]) it.item_category = CATEGORY[it.item_id];
+        if (li.item_variant) it.item_variant = li.item_variant;
+        return it;
+      });
+      push("purchase", {
+        transaction_id: sessionId,
+        currency: String(s.currency || "usd").toUpperCase(),
+        value: cents((s.amount_subtotal || 0) - (s.amount_discount || 0)),
+        tax: cents(s.amount_tax),
+        shipping: cents(s.amount_shipping),
+        items: items,
+      });
+      try { localStorage.setItem(key, "1"); } catch (e) {}
+    }
+
+    /* Buy links: any link to /checkout on dumb.co (or this site, in dev). A
+       link that opens a new tab (the shop's buy buttons do) leaves this page
+       running, so the hit goes out on its own; one that replaces this page
+       waits for GTM first, as EO's doc has it. */
+    document.addEventListener("click", function (e) {
+      var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+      if (!a || e.defaultPrevented || e.button !== 0) return;
+      var u;
+      try { u = new URL(a.href, location.href); } catch (err) { return; }
+      var ours = u.origin === location.origin || /(^|\.)dumb\.co$/.test(u.hostname);
+      if (!ours || !/\/checkout$/.test(u.pathname) || u.searchParams.has("session_id")) return;
+      var newTab = a.target === "_blank" || e.metaKey || e.ctrlKey || e.shiftKey;
+      if (newTab || !gtmLoaded()) return beginCheckout();
+      e.preventDefault();
+      beginCheckout(function () {
+        if (a.target === "_top" && window.top) window.top.location.href = a.href;
+        else location.href = a.href;
+      });
+    });
+
+    return { viewItem: viewItem, beginCheckout: beginCheckout, purchase: purchase };
+  })();
+</script>
