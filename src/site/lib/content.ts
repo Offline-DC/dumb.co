@@ -31,9 +31,9 @@ const DEFAULTS: Record<string, string> = {
   "shop.product_name": "dumbphone 2",
   "settings.support_email": "support@dumb.co",
   "settings.site_description":
-    "Buy the \"world's best dumb phone\" for only $45. The dumbphone 2 syncs w/ ur smartphone --contacts, messages, Rideshare, Maps.",
+    "Buy the \"world's best dumb phone\" for only $20. The dumbphone 2 syncs w/ ur smartphone --contacts, messages, Rideshare, Maps.",
   "settings.org_description":
-    "dumb.co makes the dumbphone 2, a $45 companion phone that syncs with your smartphone for texts, calls, maps and rideshare, without the doomscroll. Founded in Washington, DC in 2025, out of Month Offline, a 30-day smartphone-free challenge.",
+    "dumb.co makes the dumbphone 2, a $20 companion phone that syncs with your smartphone for texts, calls, maps and rideshare, without the doomscroll. Founded in Washington, DC in 2025, out of Month Offline, a 30-day smartphone-free challenge.",
   "settings.share_title": "dumb.co - Dumbphone 2",
   "press.heading": "Press",
   "memories.heading": "Memories",
