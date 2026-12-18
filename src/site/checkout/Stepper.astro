@@ -1,0 +1,31 @@
+---
+/* The logo and the 1-2-3-4 stepper (Figma "steps" 1559:2043). names: the
+   four step names as they first show (the page's script may rename one). */
+import { phIcon, PH_STEPS } from "./shared";
+interface Props { names?: string[] }
+const { names = PH_STEPS } = Astro.props;
+---
+    <!-- Phones only (Figma "checkout" section, 1762:5849): logo + the 4-step
+         stepper. Hidden on wider screens, which keep the two columns. -->
+    <header class="ph-head" data-ph-head>
+      <div class="ph-nav"><span class="ph-logo"><img src={phIcon.logo} alt="dumb.co" width="112" height="24" /></span></div>
+      <nav class="ph-steps" aria-label="checkout steps">
+        <ol>
+          {names.map((name, i) => (
+            <li class="ph-step" data-ph-step={i + 1}>
+              <button type="button" data-ph-go={i + 1} disabled>
+                <span class="ph-dot" aria-hidden="true">
+                  <!-- "Check icon" animated=on (1429:2948), the one check every step
+                       variant uses: a 2px round-capped stroke, 9.75×6.75 at (1, 2.5) -->
+                  <svg class="ph-check" width="12" height="12" viewBox="0 0 12 12">
+                    <path d="M1 6.25 4 9.25 10.75 2.5" pathLength="1" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  <span class="ph-step-num">{i + 1}</span>
+                </span>
+                <span class="ph-step-name">{name}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+    </header>

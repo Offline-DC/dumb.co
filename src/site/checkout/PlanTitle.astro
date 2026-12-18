@@ -1,0 +1,11 @@
+---
+/* Step 2's title: "pick ur monthly plan" and when the plan is billed. */
+interface Props { path?: string }
+/* path: shown only on that answer's path (dumb.co/slidey's "No"); none on /checkout */
+const { path } = Astro.props;
+---
+          <!-- Phones: step titles (2 and 3) -->
+          <div class="ph-title ph-only" data-ph-in="2" data-slide-path-only={path}>
+            <h2 class="ph-h2">pick ur monthly plan</h2>
+            <p class="ph-sub" data-ph-plan-sub>billed monthly, starting 8 days after the phone is shipped. 4-month minimum.</p>
+          </div>

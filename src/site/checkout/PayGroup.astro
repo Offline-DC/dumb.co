@@ -1,0 +1,16 @@
+---
+/* Step 4: Stripe's card form, the terms line (the slot, when a page has its
+   own), the form's Pay button (the bar's "place order" presses it) and the
+   pay message. */
+---
+          <h2 class="ph-h2 ph-dt ph-pay-h" data-ph-in="4">payment details</h2>
+          <h2 class="pay-title ph-mb" data-ph-in="4">payment method</h2>
+          <div class="stripe-slot" id="payment-element" data-ph-in="4"></div>
+
+          <p class="note ph-hide">Today, you’re only paying for the dumbphone. Your first plan payment is due <strong>8 days after your phone ships</strong> - even if you haven’t activated it. You’ll be billed monthly after that.</p>
+          <slot>
+            <p class="terms" data-ph-in="4">By confirming your payment, you allow Offline DC Inc. to charge you for this payment and future payments in accordance with their terms.</p>
+          </slot>
+
+          <button class="pay" type="submit" data-pay disabled><span class="label-text">Pay</span><span class="spinner" aria-hidden="true"></span></button>
+          <p class="msg" data-pay-msg role="alert" data-ph-in="4"></p>
