@@ -84,6 +84,7 @@ import phSwBlack from "../site/assets/checkout/figma-phone/swatch-black.svg?url"
 import phSwBlackOn from "../site/assets/checkout/figma-phone/swatch-black-selected.svg?url";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const PHOTOS = await slidePhotos();
 
 const PUBLISHABLE_KEY = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || "";
 /* offline-payments, as on /checkout. In dev, /__payments is the dev server's pass-through (astro.config.mjs). */
@@ -123,7 +124,7 @@ const script = checkoutScript(
       cases: null, promo: null, planTax: null,
     },
     planFromQuery: false,
-    slide: { TWILIO_API_URL, DEV_NO_TWILIO, PRICE_CENTS, PHOTOS: await slidePhotos() },
+    slide: { TWILIO_API_URL, DEV_NO_TWILIO, PRICE_CENTS, PHOTOS },
   },
   `${slideJs}\ncreateCheckoutFlow({ ...CFG, thankYou: slideThankYou }, slidePage);`,
 );
@@ -187,10 +188,17 @@ const script = checkoutScript(
       <div class="col">
         <section class="screen" data-screen="loading" aria-live="polite"><h2>one sec…</h2></section>
 
-        <section class="screen" data-screen="soldout" hidden>
-          <h2>The Dumbphone Slide pre-order is sold out.</h2>
-          <p>ur card hasn't been charged. questions? email <a href="mailto:support@dumb.co">support@dumb.co</a></p>
-          <a class="pay" href={base}>back to dumb.co</a>
+        <!-- Sold out (the cap is reached, or SLIDE_CAP=0): on opening the page,
+             at "continue", or at "place order" (nothing is charged then). -->
+        <section class="screen sl-soldout" data-screen="soldout" hidden>
+          <div class="sl-soldout-phones" aria-hidden="true">
+            <img src={PHOTOS.pink.large} alt="" width="104" height="130" />
+            <img src={PHOTOS.black.large} alt="" width="104" height="130" />
+          </div>
+          <h2 class="ph-h2">the slide is sold out</h2>
+          <p class="ph-sub">pre-orders for the dumbphone slide are closed for now.</p>
+          <a class="ph-next sl-soldout-home" href={base}>back to dumb.co</a>
+          <p class="ph-weak">questions? email <a href="mailto:support@dumb.co">support@dumb.co</a></p>
         </section>
 
         <ScreenError retry={`${base}slide`} />

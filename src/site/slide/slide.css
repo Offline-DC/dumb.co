@@ -10,6 +10,16 @@
     .sl-q{display:flex; flex-direction:column; gap:16px;}
     .sl-q .plans{display:flex; flex-direction:column; gap:12px;}
     .sl-common{display:inline-block; margin-left:8px; padding:2px 8px; border-radius:10px; background:var(--ph-sunscreen); color:var(--ph-strong); font-weight:400; font-size:12px; line-height:16px; vertical-align:1px; white-space:nowrap;}
+    /* sold out: the steps' look (Cheltenham heading, the phones on the pink card, the dark button), centred */
+    .sl-soldout{display:flex; flex-direction:column; align-items:center; gap:16px; max-width:520px; margin:0 auto; padding:48px 24px 64px;}
+    .sl-soldout[hidden]{display:none;}
+    .sl-soldout .ph-h2{line-height:1.1;}
+    .sl-soldout .ph-sub, .sl-soldout .ph-weak{margin:0;}
+    .sl-soldout .ph-weak a{color:var(--ph-link);}
+    .sl-soldout-phones{display:flex; justify-content:center; gap:16px; margin-bottom:8px; padding:16px 32px; border-radius:16px; background:var(--ph-pink-fill);}
+    .sl-soldout-phones img{display:block; width:104px; height:130px; object-fit:contain;}
+    .sl-soldout-home{flex:none; width:100%; max-width:360px; margin-top:8px; text-decoration:none;}
+    @media (max-width:600px){ .sl-soldout{padding-top:32px;} .sl-soldout-phones img{width:80px; height:100px;} }
     /* verify (step 2 on "Yes") */
     .sl-verify{display:flex; flex-direction:column; gap:16px; max-width:520px;}
     .sl-field{display:flex; flex-direction:column; gap:12px;}
