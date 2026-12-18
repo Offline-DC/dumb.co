@@ -1,4 +1,4 @@
-/* dumb.co/slidey's own rules, after the 4-step checkout's shared stylesheet
+/* dumb.co/slide's own rules, after the 4-step checkout's shared stylesheet
    (src/site/checkout/checkout.css, the same one dumb.co/checkout uses). */
     /* "Yes" / "No": each path's own parts (before an answer, neither) */
     body:not([data-slide-path="yes"]) [data-slide-path-only="yes"],

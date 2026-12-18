@@ -80,8 +80,8 @@ import iconInfo from "../site/assets/checkout/icon-info.svg?url";
 import iconPlus from "../site/assets/checkout/icon-plus.svg?url";
 import iconChevron from "../site/assets/checkout/icon-chevron.svg?url";
 import iconX from "../site/assets/checkout/icon-x.svg?url";
-/* The 4-step checkout's shared pieces, also used by dumb.co/slidey
-   (src/pages/slidey.astro): head and stylesheet, stepper, plan step, info
+/* The 4-step checkout's shared pieces, also used by dumb.co/slide
+   (src/pages/slide.astro): head and stylesheet, stepper, plan step, info
    step, pay step, order summary, bar. */
 import { phIcon, PLANS } from "../site/checkout/shared";
 import CheckoutHead from "../site/checkout/CheckoutHead.astro";
@@ -99,7 +99,7 @@ import PayGroup from "../site/checkout/PayGroup.astro";
 import PayFooter from "../site/checkout/PayFooter.astro";
 import SummarySide from "../site/checkout/SummarySide.astro";
 import Bar from "../site/checkout/Bar.astro";
-/* The script: src/site/checkout/flow.js (shared with /slidey), inlined with this page's settings. */
+/* The script: src/site/checkout/flow.js (shared with /slide), inlined with this page's settings. */
 import { checkoutScript } from "../site/checkout/client";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");

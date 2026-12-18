@@ -1,6 +1,6 @@
 /**
  * The 4-step checkout's script (Figma "dumb design system" → checkout,
- * 1762:5849), shared by dumb.co/checkout and dumb.co/slidey. Each page
+ * 1762:5849), shared by dumb.co/checkout and dumb.co/slide. Each page
  * inlines it (src/site/checkout/client.ts) and calls
  *
  *   createCheckoutFlow(CFG, page)
@@ -8,7 +8,7 @@
  * CFG: the page's settings -- keys, API base and paths (PATHS below), images.
  * page: nothing (/checkout: the Dumbphone 2, as it always worked), or a
  * function given F (what the page may read and call here) that returns the
- * page's hooks (/slidey: src/site/slidey/slide.js). Every hook is optional;
+ * page's hooks (/slide: src/site/slide/slide.js). Every hook is optional;
  * without one this does what /checkout does. They are:
  *   deferSession      no session at load: the page makes it (F.mountSession, F.loadSession)
  *   placeholderSession  a stand-in for the summaries until there is a session
@@ -117,7 +117,7 @@ function createCheckoutFlow(CFG, page) {
       if (!res.ok) {
         const err = new Error((body && body.error) || `http_${res.status}`);
         err.status = res.status;
-        err.body = body; // e.g. /slidey's swap_not_verified { reason }
+        err.body = body; // e.g. /slide's swap_not_verified { reason }
         throw err;
       }
       return body;
@@ -300,7 +300,7 @@ function createCheckoutFlow(CFG, page) {
       let phHook = null;    // phones: redraws the step summaries (set further down)
       let phPayHook = null; // phones: mirrors Pay's state on the bar's button
 
-      // The page's own parts, if it has any (/slidey: src/site/slidey/slide.js),
+      // The page's own parts, if it has any (/slide: src/site/slide/slide.js),
       // handed F: what they may read and call here. /checkout has none.
       const F = {
         $, form, api, show, fail, money, minor, base, PLANS,
@@ -318,10 +318,10 @@ function createCheckoutFlow(CFG, page) {
         el: (...a) => el(...a), img: (...a) => img(...a), tidy: (v) => tidy(v), stateName: (c) => stateName(c),
       };
       hk = (typeof page === "function" ? page(F) : page) || {};
-      // a page can have no plan on some path (/slidey's "Yes"): then none is asked for, shown or sent
+      // a page can have no plan on some path (/slide's "Yes"): then none is asked for, shown or sent
       const planOff = () => !!(hk.noPlan && hk.noPlan());
       const planInput = () => (planOff() ? null : form.querySelector("input[name=plan]:checked"));
-      // The session: made now (/checkout), or by the page later (hk.deferSession: /slidey, on leaving step 1).
+      // The session: made now (/checkout), or by the page later (hk.deferSession: /slide, on leaving step 1).
       const clientSecret = hk.deferSession ? null : api(PATHS.session, { method: "POST", body: JSON.stringify({ shipping: "server" }) }).then((d) => {
         sessionId = String(d.clientSecret).split("_secret_")[0];
         return d.clientSecret;
@@ -1051,7 +1051,7 @@ function createCheckoutFlow(CFG, page) {
       email.addEventListener("change", async () => {
         $("[data-contact-msg]").textContent = "";
         rowOf(email).removeAttribute("aria-invalid");
-        if (!email.value.trim() || !actions) return; // /slidey: no session yet
+        if (!email.value.trim() || !actions) return; // /slide: no session yet
         const r = await actions.updateEmail(email.value.trim());
         if (r.type === "error") {
           rowOf(email).setAttribute("aria-invalid", "true");
@@ -1144,7 +1144,7 @@ function createCheckoutFlow(CFG, page) {
       const PH_STEPS_NAMES = ["phone", "plan", "info", "pay"];
       const stepName = (n) => (hk.stepName ? hk.stepName(n) : PH_STEPS_NAMES[n - 1]);
       const nextLabel = (n) => (hk.nextLabel ? hk.nextLabel(n) : PH_NEXT[n - 1]);
-      // the page changed what a step is (/slidey: the answer): names and the button again
+      // the page changed what a step is (/slide: the answer): names and the button again
       const relabel = () => { phStepper(); $("[data-ph-next-label]").textContent = nextLabel(phStepNow); };
 
       // Stripe styles all its fields from one appearance. On phones the
@@ -1807,7 +1807,7 @@ function createCheckoutFlow(CFG, page) {
           nx.dataset.phSumGrow = "next";
           sum.push(nx);
         } else if (hk.summaryNoPlan) {
-          const x = hk.summaryNoPlan(); // /slidey's "Yes": no plan, no monthly charge
+          const x = hk.summaryNoPlan(); // /slide's "Yes": no plan, no monthly charge
           if (x) sum.push(x);
         }
         return sum;
@@ -1884,7 +1884,7 @@ function createCheckoutFlow(CFG, page) {
       // plan codes change outside render(): redraw after renderPlanPromo runs
       if ($("[data-plan-promo]")) new MutationObserver(phRenderPlan).observe($("[data-plan-promo]"), { attributes: true, attributeFilter: ["hidden"], childList: true, subtree: true, characterData: true });
 
-      // /slidey: forget the session and its Stripe forms (a new one is made when the buyer continues)
+      // /slide: forget the session and its Stripe forms (a new one is made when the buyer continues)
       function dropSession() {
         for (const x of [shippingEl, paymentEl]) { try { if (x) x.destroy(); } catch {} }
         $("#shipping-element").replaceChildren();
@@ -2004,7 +2004,7 @@ function createCheckoutFlow(CFG, page) {
           let details = null;
           const body = {
             session_id: sessionId,
-            plan: plan ? plan.value : undefined, // none: /slidey's "Yes"
+            plan: plan ? plan.value : undefined, // none: /slide's "Yes"
             buyer_name: buyerName(),
             why: form.elements.why.value,
             referral: form.elements.referral.value,

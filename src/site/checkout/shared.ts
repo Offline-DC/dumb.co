@@ -1,6 +1,6 @@
 /* The 4-step checkout (Figma "dumb design system" → checkout, 1762:5849),
-   shared by dumb.co/checkout (src/pages/checkout.astro) and dumb.co/slidey
-   (src/pages/slidey.astro): plan data, the Figma icons, the fonts.
+   shared by dumb.co/checkout (src/pages/checkout.astro) and dumb.co/slide
+   (src/pages/slide.astro): plan data, the Figma icons, the fonts.
    Spec and open questions: redesign_2026/checkout-phone-spec.md. Icons and
    photos in src/site/assets/checkout/figma-phone/ are the frames' own. */
 import phLogo from "../assets/checkout/figma-phone/logo.svg?url";

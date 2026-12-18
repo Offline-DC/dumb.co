@@ -4,7 +4,7 @@ import iconCheck from "../assets/checkout/icon-check.svg?url";
 import iconX from "../assets/checkout/icon-x.svg?url";
 import { phIcon, COMPARE } from "./shared";
 interface Props { path?: string }
-/* path: shown only on that answer's path (dumb.co/slidey's "No"); none on /checkout */
+/* path: shown only on that answer's path (dumb.co/slide's "No"); none on /checkout */
 const { path } = Astro.props;
 ---
           <div class="compare" data-ph-in="2" data-slide-path-only={path}>

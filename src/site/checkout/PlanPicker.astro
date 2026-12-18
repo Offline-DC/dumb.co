@@ -3,7 +3,7 @@
    input[name=plan]; [data-ph-badge] / [data-ph-then] show a plan code. */
 import { phIcon, PLANS, PH_PLAN_LINE } from "./shared";
 interface Props { path?: string }
-/* path: shown only on that answer's path (dumb.co/slidey's "No"); none on /checkout */
+/* path: shown only on that answer's path (dumb.co/slide's "No"); none on /checkout */
 const { path } = Astro.props;
 ---
           <fieldset class="group" data-ph-in="2" data-slide-path-only={path}>

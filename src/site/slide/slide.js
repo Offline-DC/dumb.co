@@ -1,8 +1,8 @@
 /**
- * dumb.co/slidey's own parts of the 4-step checkout. The steps, Stripe's
+ * dumb.co/slide's own parts of the 4-step checkout. The steps, Stripe's
  * forms, the summaries and Pay are /checkout's (src/site/checkout/flow.js);
  * this is only what the Slide does differently, as that file's hooks.
- * src/pages/slidey.astro inlines it after flow.js and starts the flow with
+ * src/pages/slide.astro inlines it after flow.js and starts the flow with
  *
  *   createCheckoutFlow({ ...CFG, thankYou: slideThankYou }, slidePage);
  *

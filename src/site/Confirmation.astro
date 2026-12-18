@@ -13,14 +13,14 @@
  *   error       the status couldn't be read
  * No customer data on the page. Styles: styles/30_confirm.css.
  *
- * Dumbphone Slide orders (dumb.co/slidey): that page marks the session in
+ * Dumbphone Slide orders (dumb.co/slide): that page marks the session in
  * sessionStorage before paying (and ?product=slide works too), so this asks
  * GET /checkout/slide/session/status instead, which also says swap: true |
  * false. A swap ("Yes, I'm replacing my Dumbphone 2") gets the swap message:
  * keep the Dumbphone 2 until the Slide arrives, then move the SIM; no
  * activation. A Slide order gets no delivery time on this page (it's a
  * pre-order; the receipt email has the timing): just "check ur email for ur
- * receipt". "try again" goes back to /slidey.
+ * receipt". "try again" goes back to /slide.
  *
  * Motion (Figma, 3s once): the circle settles from 1.2x, the check is drawn
  * left to right, then the heading and the line fade up 16px. The check is the
@@ -83,7 +83,7 @@ const API_URL = import.meta.env.DEV ? "/__payments" : (import.meta.env.VITE_PAYM
     try { id = sessionStorage.getItem(KEY) || ""; } catch (e) {}
   }
   if (!/^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(id)) return show("error");
-  // A Dumbphone Slide session (marked by dumb.co/slidey, or ?product=slide)?
+  // A Dumbphone Slide session (marked by dumb.co/slide, or ?product=slide)?
   var slide = params.get("product") === "slide";
   try {
     var mark = JSON.parse(sessionStorage.getItem("dc-checkout-product") || "null");
@@ -101,7 +101,7 @@ const API_URL = import.meta.env.DEV ? "/__payments" : (import.meta.env.VITE_PAYM
   };
   if (slide) {
     var retry = document.querySelector("[data-cf-retry]");
-    if (retry) retry.setAttribute("href", base + "slidey");
+    if (retry) retry.setAttribute("href", base + "slide");
   }
   (slide
     ? status("/checkout/slide/session/status").catch(function () { return status("/checkout/session/status"); })

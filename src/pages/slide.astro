@@ -1,11 +1,11 @@
 ---
 /**
- * dumb.co/slidey -- the Dumbphone Slide pre-order checkout (Slide checkout
+ * dumb.co/slide -- the Dumbphone Slide pre-order checkout (Slide checkout
  * spec, Dec 17 2026). The same 4-step checkout as dumb.co/checkout: its
  * pieces (src/site/checkout/: head and stylesheet, stepper, plan step, info
  * step, pay step, order summary, bar) and its script (flow.js), with the
  * Slide's differences passed in -- the markup below, and the script's hooks in
- * src/site/slidey/slide.js. A change to /checkout's look or steps shows here too.
+ * src/site/slide/slide.js. A change to /checkout's look or steps shows here too.
  *
  * Steps: 1 phone → 2 plan | verify → 3 info → 4 pay.
  *   1 phone   the Slide ($95), a required colour (pink / black, none picked at
@@ -55,7 +55,7 @@
  * payments' CHECKOUT_SLIDE_RETURN_URL); the page also marks the session in
  * sessionStorage, so the confirmation asks /checkout/slide/session/status.
  *
- * Photos: src/site/slidey/photos.ts. Not in the nav or the sitemap, noindex,
+ * Photos: src/site/slide/photos.ts. Not in the nav or the sitemap, noindex,
  * no analytics (the page handles payment).
  */
 import { phIcon, PLANS } from "../site/checkout/shared";
@@ -75,9 +75,9 @@ import PayFooter from "../site/checkout/PayFooter.astro";
 import SummarySide from "../site/checkout/SummarySide.astro";
 import Bar from "../site/checkout/Bar.astro";
 import { checkoutScript } from "../site/checkout/client";
-import slideCss from "../site/slidey/slide.css?raw";
-import slideJs from "../site/slidey/slide.js?raw";
-import { slidePhotos } from "../site/slidey/photos";
+import slideCss from "../site/slide/slide.css?raw";
+import slideJs from "../site/slide/slide.js?raw";
+import { slidePhotos } from "../site/slide/photos";
 import phSwPink from "../site/assets/checkout/figma-phone/swatch-pink.svg?url";
 import phSwPinkOn from "../site/assets/checkout/figma-phone/swatch-pink-selected.svg?url";
 import phSwBlack from "../site/assets/checkout/figma-phone/swatch-black.svg?url";
@@ -191,7 +191,7 @@ const script = checkoutScript(
           <a class="pay" href={base}>back to dumb.co</a>
         </section>
 
-        <ScreenError retry={`${base}slidey`} />
+        <ScreenError retry={`${base}slide`} />
 
         <form data-screen="form" hidden novalidate>
           <!-- Step 2 on "No": the plan, as /checkout -->
