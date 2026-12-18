@@ -5,18 +5,19 @@
     "u need 2",
     "go out"
   ],
-  "buy_button": "buy dumbphone 2",
+  "buy_button": "buy new",
+  "buy_refurbished_button": "buy refurbished",
   "checkout_url": "https://dumb.co/checkout",
-  "price": "$20",
+  "price": "$45",
+  "refurbished_price": "$30",
   "plan_line": "all phones come with a [plan](plans) starting at $15.99/mo + tax",
   "highlights": [
-    "$20 phone hardware with custom dumbOS + phone plan starting at $15.99/mo + tax. plan starts when u activate + u will only be charged 8 days after it ships.",
+    "$45 phone hardware ($30 refurbished) with custom dumbOS + phone plan starting at $15.99/mo + tax. free shipping. plan starts when u activate + u will only be charged 8 days after it ships.",
     "**4 month minimum plan, auto-renews monthly after that.**",
     "every phone comes with the essentials: unlimited call/text, maps, signal, rideshare, 2-factor auth, bluetooth, hotspot, alarm, camera, weather + more.",
     "companion features: fwd calls from ur smartphone, sync smartphone texts + contacts, whatsapp, smart music, rideshare, podcasts.",
     "iphone + android compatible."
   ],
-  "quiz_link": "[**find out what plan works for you**](plans).",
   "included_title": "what's included",
   "included": [
     "dumbphone 2 hardware",
@@ -94,5 +95,5 @@
   "quiz_button": "take the quiz",
   "reviews_heading": "what dumb ppl say",
   "end_heading": "your life is waiting for you.",
-  "end_line": "dumbphone 2 · $20 phone, plans from $15.99/mo + tax"
+  "end_line": "dumbphone 2 · $45 new or $30 refurbished, free shipping, plans from $15.99/mo + tax"
 }

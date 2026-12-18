@@ -9,6 +9,17 @@ const c = COPY.shop;
 const avg = REVIEWS.avg && REVIEWS.count;
 /* the page's h1 only in the window (Site.astro); h2 in the <template>s */
 const H = Astro.props.h1 ? "h1" : "h2";
+/* "buy refurbished": our own checkout with the refurbished phone
+   (/checkout?phone=refurbished, src/pages/checkout.astro). Only when the buy
+   link is that checkout: a Stripe Payment Link can't take the option. */
+const refurbUrl = (() => {
+  try {
+    const u = new URL(c.checkout_url, "https://dumb.co");
+    if (!/\/checkout\/?$/.test(u.pathname) || !c.buy_refurbished_button) return "";
+    u.searchParams.set("phone", "refurbished");
+    return /^https?:/.test(c.checkout_url) ? u.href : u.pathname + u.search;
+  } catch { return ""; }
+})();
 ---
 <div class="sh-hero">
   <div class="dots dots-wide" set:html={DOTS_EDGE()} />
@@ -17,7 +28,10 @@ const H = Astro.props.h1 ? "h1" : "h2";
     <div>
       <H data-page-h="h2">{c.product_name}</H>
       <p class="hero-lines">{c.hero_lines.map((l) => <span>{l}</span>)}</p>
-      <a class="sh-cta" href={c.checkout_url} target="_blank" rel="noopener">{c.buy_button}</a>
+      <div class="sh-ctas">
+        <a class="sh-cta" href={c.checkout_url} target="_blank" rel="noopener">{c.buy_button}</a>
+        {refurbUrl && <a class="sh-cta sh-cta-2" href={refurbUrl} target="_blank" rel="noopener">{c.buy_refurbished_button}</a>}
+      </div>
     </div>
     <div class="hero-phone">
       <button type="button" class="hp-arrow prev" onclick="shopPhotoStep(-1)" aria-label="previous photo">‹</button>
@@ -28,7 +42,7 @@ const H = Astro.props.h1 ? "h1" : "h2";
   </div>
 </div>
 
-<div class="wm-pad">
+<div class="wm-pad sh-pad">
   <div class="sh-spec">
     <div class="spec-head">
       <span class="spec-name">{c.product_name}</span>
@@ -38,7 +52,6 @@ const H = Astro.props.h1 ? "h1" : "h2";
     <ul>
       {c.highlights.map((h) => <li set:html={rich(h)} />)}
     </ul>
-    {c.quiz_link && <div class="spec-quiz" set:html={rich(c.quiz_link)} />}
   </div>
 
   <!-- Milk's drawers. Same .gi-drop furniture community.exe uses. -->
@@ -59,9 +72,9 @@ const H = Astro.props.h1 ? "h1" : "h2";
           <img src={A.planSets.dumber.src} srcset={A.planSets.dumber.srcset} sizes="(max-width: 760px) 90vw, 640px" alt="the dumber plan, $20.99 a month" loading="lazy" />
           <img src={A.planSets.dumbest.src} srcset={A.planSets.dumbest.srcset} sizes="(max-width: 760px) 90vw, 640px" alt="the dumbest plan, $15.99 a month" loading="lazy" />
         </div>
-        {c.plans_note && <div class="qr-min" style="margin-top:14px;" set:html={rich(c.plans_note)} />}
+        {c.plans_note && <div class="qr-min" style="margin-top:16px;" set:html={rich(c.plans_note)} />}
         {c.quiz_button && (
-          <div class="quiz-foot" style="margin-top:14px;"><button type="button" class="quiz-link" onclick="openQuiz()">{c.quiz_button}</button></div>
+          <div class="quiz-foot" style="margin-top:16px;"><button type="button" class="quiz-link" onclick="openQuiz()">{c.quiz_button}</button></div>
         )}
       </div>
     </details>
@@ -101,7 +114,7 @@ const H = Astro.props.h1 ? "h1" : "h2";
 
   </div>
 
-  <div class="shop-sec" style="margin-bottom:6px;">
+  <div class="shop-sec">
     <div class="rail-head">
       <div>
         <h3>{c.reviews_heading}</h3>
@@ -137,7 +150,10 @@ const H = Astro.props.h1 ? "h1" : "h2";
     <div class="sh-end-in">
       <h3>{c.end_heading}</h3>
       {c.end_line && <p set:html={rich(c.end_line)} />}
-      <a class="sh-cta" href={c.checkout_url} target="_blank" rel="noopener">{c.buy_button}</a>
+      <div class="sh-ctas">
+        <a class="sh-cta" href={c.checkout_url} target="_blank" rel="noopener">{c.buy_button}</a>
+        {refurbUrl && <a class="sh-cta sh-cta-2" href={refurbUrl} target="_blank" rel="noopener">{c.buy_refurbished_button}</a>}
+      </div>
     </div>
   </div>
 </div>

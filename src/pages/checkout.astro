@@ -101,6 +101,7 @@ import SummarySide from "../site/checkout/SummarySide.astro";
 import Bar from "../site/checkout/Bar.astro";
 /* The script: src/site/checkout/flow.js (shared with /slide), inlined with this page's settings. */
 import { checkoutScript } from "../site/checkout/client";
+import { COPY } from "../site/lib/content";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
@@ -122,13 +123,52 @@ const img = {
   caseBlack: (await getImage({ src: caseBlackImg, width: 192, format: "webp" })).src,
 };
 
+/* Refurbished phones (Figma 2014:6653): dumb.co/checkout?phone=refurbished
+   asks offline-payments for the refurbished phone ({ phone: "refurbished" }
+   on POST /checkout/session). What the page shows follows the session, not
+   the link: a phone line whose Stripe name says "refurbished" is called
+   "dumbphone 2 (refurbished)" with the new phone's price struck through
+   beside it, when that is the higher one: Stripe's, from GET /checkout/prices
+   (F.prices.phone.new); until that answers, the shop's (shop.json "price"). */
+const NEW_PHONE_PRICE = (() => {
+  const t = String(COPY.shop?.price || "").trim();
+  const n = Math.round(parseFloat(t.replace(/[^\d.]/g, "")) * 100);
+  return Number.isFinite(n) && n > 0 ? { amount: n, text: t.replace(/\.00$/, "") } : null;
+})();
+/* Dev server only: /checkout?phone=refurbished&demo=refurbished shows the
+   card as the Figma frame has it (a $30 refurbished phone, $45 new) before
+   offline-payments can sell one. Display only: Stripe still charges the real
+   session. Never part of a production build (DEMO_FREE is dev only). */
+const REFURB_PAGE = `createCheckoutFlow(CFG, (F) => {
+  const q = new URLSearchParams(location.search);
+  const asked = q.get("phone") === "refurbished";
+  const demo = CFG.DEMO_FREE && q.get("demo") === "refurbished";
+  const isRefurb = (li) => /refurb/i.test((li && li.name) || "");
+  const isPhone = (li) => !/\\bcases?\\b/i.test((li && li.name) || "");
+  const at = (v, n) => ({ ...(v || {}), amount: "$" + (n / 100).toFixed(2), minorUnitsAmount: n });
+  return {
+    sessionBody: () => (asked ? { phone: "refurbished" } : {}),
+    phoneName: (li) => (isRefurb(li) ? "dumbphone 2 (refurbished)" : li.name.toLowerCase()),
+    phoneLines: (li) => [F.el("p", "ph-weak", isRefurb(li) ? "dumbOS + SIM card. pre-loved and fully tested. expect light cosmetic wear." : "dumbOS + SIM card")],
+    // the new phone's price: Stripe's (GET /checkout/prices), else the shop's (CMS)
+    phoneWas: (li) => {
+      if (!isRefurb(li)) return null;
+      if (demo) return { amount: 4500, text: "$45" };
+      const c = F.prices && F.prices.phone && F.prices.phone.new;
+      return Number.isInteger(c) && c > 0 ? { amount: c, text: "$" + (c / 100).toFixed(2).replace(/\.00$/, "") } : CFG.NEW_PHONE_PRICE;
+    },
+    demoView: demo ? (s) => ({ ...s, lineItems: (s.lineItems || []).map((li) => (isPhone(li) ? { ...li, name: "dumbphone 2 refurbished", subtotal: at(li.subtotal, 3000), total: at(li.total, 3000) } : li)) }) : undefined,
+  };
+});`;
+
 const PHONE_BLURB =
-  "$20 phone with dumbOS + SIM card. plans start at $15.99/mo + tax, billed monthly starting 8 days after shipping.";
+  "phone with dumbOS + SIM card. plans are billed monthly, starting 8 days after shipping."; // no prices: the summary shows Stripe's
 
 /* "Add to your order": colour keys must match CHECKOUT_CASE_PRICES in
    offline-payments. Photos from the live Stripe products. The price
-   label is display only (Stripe charges the price in CHECKOUT_CASE_PRICES),
-   so keep it in step with Stripe. */
+   label is display only (Stripe charges the price in CHECKOUT_CASE_PRICES)
+   and only a stand-in: once GET /checkout/prices answers, its "case" price
+   (Stripe's) replaces it on the page. */
 const CASE_PRICE_LABEL = "$10.00";
 const CASE_BLURB =
   "our flips are SEALED! this bad boy makes for a secure way to keep ur dumbphone 2 safe and sound while you explore the world offline. hardshell case available in yellow, pink, and black with signature duck branding. compatible with the dumbphone 2.";
@@ -275,7 +315,7 @@ const PH_CASE_IMAGES = Object.fromEntries(PH_CASES.map((c) => [c.colour, c.cartI
               <div class="rec" data-rec={c.colour}>
                 <div class="rec-img">{c.image ? <img src={c.image} alt="" /> : <span class="tile" style={`background:${c.swatch}`}></span>}</div>
                 <div class="rec-body">
-                  <div class="rec-head"><span class="rec-name">{c.name}</span><span class="rec-price">{CASE_PRICE_LABEL}</span></div>
+                  <div class="rec-head"><span class="rec-name">{c.name}</span><span class="rec-price" data-case-price data-fmt="full">{CASE_PRICE_LABEL}</span></div>
                   <div class="rec-desc-row">
                     <p class="rec-desc">{CASE_BLURB}</p>
                     <button class="rec-more" type="button" aria-label="show more" aria-expanded="false" data-rec-more><img src={iconChevron} alt="" width="12" height="12" /></button>
@@ -299,7 +339,7 @@ const PH_CASE_IMAGES = Object.fromEntries(PH_CASES.map((c) => [c.colour, c.cartI
               <div class="ph-addon-top">
                 <img class="ph-addon-img" data-ph-addon-img src={PH_CASES[0].image} alt="" width="80" height="70" />
                 <div class="ph-addon-text">
-                  <div class="ph-row"><span class="ph-strong">dumbphone 2 case</span><span>{CASE_PRICE_LABEL.replace(/\.00$/, "")}</span></div>
+                  <div class="ph-row"><span class="ph-strong">dumbphone 2 case</span><span data-case-price>{CASE_PRICE_LABEL.replace(/\.00$/, "")}</span></div>
                   <p class="ph-weak">{CASE_BLURB.split(". ")[0]}.</p>
                 </div>
               </div>
@@ -392,6 +432,6 @@ const PH_CASE_IMAGES = Object.fromEntries(PH_CASES.map((c) => [c.colour, c.cartI
     <Bar label="continue to plan" />
   </div>
 
-  <script is:inline set:html={checkoutScript({ PUBLISHABLE_KEY, API_URL, DEV_ON_LIVE, DEMO_FREE, PHONE_IMG, PHONE_BLURB, CASE_IMAGES, base, PLANS, PH_CASE_IMAGES, phImg, phIcon })}></script>
+  <script is:inline set:html={checkoutScript({ PUBLISHABLE_KEY, API_URL, DEV_ON_LIVE, DEMO_FREE, PHONE_IMG, PHONE_BLURB, CASE_IMAGES, base, PLANS, PH_CASE_IMAGES, phImg, phIcon, NEW_PHONE_PRICE }, REFURB_PAGE)}></script>
 </body>
 </html>

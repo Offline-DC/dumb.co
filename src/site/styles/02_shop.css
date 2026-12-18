@@ -7,7 +7,7 @@
      ========================================================================== */
   .sh-hero{
     position:relative; background:var(--pink); overflow:hidden;
-    padding:26px 26px 22px;
+    padding:28px 28px 24px;
   }
   .sh-hero .dots{position:absolute; inset:0; pointer-events:none;}
   .sh-hero .dots i{position:absolute; border-radius:50%; display:block;}
@@ -16,7 +16,7 @@
      text-transform was overriding the markup, so lowercasing the string alone
      changed nothing on screen. */
   .sh-hero h1, .sh-hero h3{
-    font-family:var(--headline); font-weight:700; font-size:52px; line-height:.94; margin:0 0 10px;
+    font-family:var(--headline); font-weight:700; font-size:52px; line-height:.94; margin:0 0 12px;
     letter-spacing:-.01em; text-transform:none;
   }
   .sh-hero .hero-lines{font-family:var(--body); font-weight:800; font-size:26px; line-height:1.06; margin:0; letter-spacing:-.01em;}
@@ -28,13 +28,22 @@
   .sh-hero .hero-phone img{width:100%; display:block; transform:rotate(-7deg);}
 
   .sh-hero .sh-cta{
-    display:inline-flex; align-items:center; gap:9px; margin-top:22px; cursor:pointer;
+    display:inline-flex; align-items:center; gap:8px; margin-top:24px; cursor:pointer;
     background:var(--black); color:var(--yellow); border:2px solid var(--black);
     font-family:var(--body); font-weight:700; font-size:14.5px;
-    padding:14px 26px; border-radius:100px;
+    padding:16px 28px; border-radius:100px;
   }
   .sh-hero .sh-cta:hover{background:var(--white); color:var(--black);}
   .sh-cta{min-height:44px; text-decoration:none;}
+  /* the buy buttons side by side, both as wide as the wider one */
+  .sh-ctas{display:inline-grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:12px; margin-top:24px;}
+  .sh-end .sh-ctas{margin-top:20px;}
+  .sh-ctas > .sh-cta.sh-cta{margin-top:0; justify-content:center; text-align:center; white-space:nowrap;}
+  /* phones: no room for two, so stacked, still the same width */
+  @media (max-width:720px){ .sh-ctas{grid-auto-flow:row;} }
+  /* secondary: "buy refurbished", outlined (black on the page's colour) */
+  .sh-hero .sh-cta.sh-cta-2, .sh-end .sh-cta.sh-cta-2{background:transparent; color:var(--black);}
+  .sh-hero .sh-cta.sh-cta-2:hover, .sh-end .sh-cta.sh-cta-2:hover{background:var(--black); color:var(--yellow);}
 
   /* two confetti fields, one per shape of the hero (see DOTS_SHOP_NARROW) */
   .sh-hero .dots-narrow{display:none;}
@@ -48,21 +57,21 @@
     position:relative; overflow:hidden; background:var(--pink);
     border:2.5px solid var(--black); border-radius:14px;
     box-shadow:5px 5px 0 rgba(0,0,0,.85);
-    margin:30px 6px 18px 0; padding:26px 26px 28px;
+    margin:32px 8px 20px 0; padding:28px;
   }
   .sh-end .dots{position:absolute; inset:0; pointer-events:none;}
   .sh-end .dots i{position:absolute; border-radius:50%; display:block;}
   .sh-end-in{position:relative;}
   .sh-end h3{
     font-family:var(--headline); font-weight:700; font-size:clamp(30px, 3vw, 42px);
-    line-height:.97; margin:0 0 10px; transform:rotate(-1deg); max-width:14ch;
+    line-height:.97; margin:0 0 12px; transform:rotate(-1deg); max-width:14ch;
   }
   .sh-end p{font-family:var(--body); font-size:15px; margin:0; color:var(--text-strong);}
   .sh-end .sh-cta{
-    display:inline-flex; align-items:center; margin-top:18px; cursor:pointer;
+    display:inline-flex; align-items:center; gap:8px; margin-top:20px; cursor:pointer;
     background:var(--black); color:var(--yellow); border:2px solid var(--black);
     font-family:var(--body); font-weight:700; font-size:14.5px;
-    padding:14px 26px; border-radius:100px;
+    padding:16px 28px; border-radius:100px;
   }
   .sh-end .sh-cta:hover{background:var(--white); color:var(--black);}
 
@@ -88,18 +97,19 @@
   }
   .sh-spec .spec-head{
     display:flex; align-items:center; justify-content:space-between; gap:12px;
-    padding:0 0 10px; border-bottom:0; background:var(--white);
+    padding:0 0 12px; border-bottom:0; background:var(--white);
   }
   .sh-spec .spec-name{font-family:var(--headline); font-size:30px;}
   .sh-spec .spec-price{font-family:var(--headline); font-size:30px;}
-  .sh-spec ul{list-style:none; margin:0; padding:6px 0 4px; display:grid; gap:12px;}
-  .sh-spec li{font-family:var(--body); font-size:clamp(14px, 1.15vw, 17px); line-height:1.55; color:#222; display:flex; gap:10px;}
+  .sh-spec ul{list-style:none; margin:0; padding:8px 0 4px; display:grid; gap:12px;}
+  .sh-spec li{font-family:var(--body); font-size:clamp(14px, 1.15vw, 17px); line-height:1.55; color:#222; display:flex; gap:12px;}
   .sh-spec li::before{content:"•"; flex:0 0 auto; opacity:.6;}
   .sh-spec li b{background:var(--yellow); padding:0 4px; border-radius:3px;}
-  .sh-spec .spec-quiz{
-    border-top:1px solid #e6e6e6; padding:14px 0 0; margin-top:6px;
-    font-family:var(--body); font-size:14.5px;
-  }
+
+  /* the sections under the hero (spec, drawers, reviews, the ask): 48px apart,
+     the gap alone sets it (their own top/bottom margins are zeroed) */
+  .sh-pad{display:flex; flex-direction:column; gap:48px;}
+  .wm-pad.sh-pad > *{margin-top:0; margin-bottom:0;}
 
   /* section furniture */
   .shop-sec{margin-bottom:32px;}
@@ -107,25 +117,26 @@
   .shop-sec > .shs-sub{font-family:var(--body); font-size:12.5px; color:#666; margin:0 0 14px;}
   /* Same look as .shs-sub, its own class: loadReviews() rewrites the review
      subtitle, and these two must never be confusable again. */
-  .plans-sub{font-family:var(--body); font-size:12.5px; color:#666; margin:0 0 14px;}
+  .plans-sub{font-family:var(--body); font-size:12.5px; color:#666; margin:0 0 16px;}
   .rail-head{display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:12px;}
-  .rail-nav{display:flex; gap:7px; flex:0 0 auto;}
+  .rail-head h3{margin:20px 0;} /* was the browser's 1.17em (18.72px) */
+  .rail-nav{display:flex; gap:8px; flex:0 0 auto;}
   .rail-nav button{
-    width:32px; height:32px; border-radius:50%; border:2px solid var(--black); background:var(--white);
+    width:32px; height:32px; padding:0; border-radius:50%; border:2px solid var(--black); background:var(--white);
     font-size:15px; font-weight:700; cursor:pointer; line-height:1;
   }
   .rail-nav button:hover{background:var(--yellow);}
-  .rail{display:flex; gap:14px; overflow-x:auto; scroll-snap-type:x mandatory; padding:2px 2px 12px;}
+  .rail{display:flex; gap:16px; overflow-x:auto; scroll-snap-type:x mandatory; padding:4px 4px 12px;}
   .rail::-webkit-scrollbar{height:8px;}
   .rail::-webkit-scrollbar-thumb{background:var(--black); border-radius:4px;}
   .rail > *{scroll-snap-align:start; flex:0 0 auto;}
 
   /* carousel of reviews */
   .review-card{
-    width:290px; border:2px solid var(--black); border-radius:12px; padding:15px 16px 17px;
-    background:var(--white); display:flex; flex-direction:column; gap:9px;
+    width:290px; border:2px solid var(--black); border-radius:12px; padding:16px;
+    background:var(--white); display:flex; flex-direction:column; gap:8px;
   }
-  .review-card .rc-top{display:flex; align-items:center; gap:10px;}
+  .review-card .rc-top{display:flex; align-items:center; gap:12px;}
   .review-card .rc-av{
     width:34px; height:34px; border-radius:50%; background:var(--pink); border:2px solid var(--black);
     display:flex; align-items:center; justify-content:center; flex:0 0 auto;
@@ -212,11 +223,20 @@
   .sh-spec .spec-plan a{color:var(--black); text-underline-offset:3px;}
 
   /* ---- the product carousel: arrows beside the photo (Milk) ------------ */
-  .sh-hero .hero-phone{display:flex; align-items:center; gap:6px;}
+  .sh-hero .hero-phone{display:flex; align-items:center; gap:8px;}
   .sh-hero .hero-phone img{flex:1 1 auto; min-width:0;}
+  /* swiping the photo, phones only (site.js, same 760px): it follows the finger by --drag */
+  @property --drag{syntax:"<length>"; inherits:false; initial-value:0px;}
+  @media (max-width:760px){
+    .sh-hero .hero-phone #sh-main-img{
+      transform:translateX(var(--drag, 0px)) rotate(-1.5deg);
+      touch-action:pan-y; cursor:grab; user-select:none; -webkit-user-select:none; -webkit-user-drag:none;
+    }
+    .sh-hero .hero-phone #sh-main-img.dragging{cursor:grabbing;}
+  }
   .sh-hero .hp-arrow{
     flex:0 0 auto; -webkit-appearance:none; appearance:none; cursor:pointer;
-    width:38px; height:38px; min-width:38px; border-radius:50%;
+    width:38px; height:38px; min-width:38px; padding:0; border-radius:50%;
     border:2px solid var(--black); background:var(--white); color:var(--black);
     font-family:var(--body); font-weight:700; font-size:20px; line-height:1;
     display:flex; align-items:center; justify-content:center;
@@ -228,7 +248,7 @@
     /* clear of the photo: the shot is rotated -7deg, so anything at its own
        bottom edge lands on the picture at one end or the other */
     position:absolute; left:50%; bottom:-18px; transform:translateX(-50%);
-    display:flex; gap:5px;
+    display:flex; gap:4px;
   }
   .sh-hero .hp-dots i{
     width:6px; height:6px; border-radius:50%; display:block;
@@ -238,17 +258,31 @@
 
   /* ---- the drawers on the product page -------------------------------- */
   .sh-drops{margin:20px 0 24px;}
-  .sh-list{margin:0; padding-left:19px;}
+  .sh-list{margin:0; padding-left:20px;}
   .sh-list li{
     font-family:var(--body); font-size:13.5px; line-height:1.62; color:#333;
-    margin-bottom:3px;
+    margin-bottom:4px;
   }
-  .sh-list.two-up{columns:2; column-gap:26px;}
+  .sh-list.two-up{columns:2; column-gap:28px;}
   @media (max-width:620px){ .sh-list.two-up{columns:1;} }
   .sh-specs{
-    display:grid; grid-template-columns:auto 1fr; gap:4px 14px;
-    margin:10px 0 0; font-family:var(--body); font-size:13px; line-height:1.55;
+    display:grid; grid-template-columns:auto 1fr; gap:4px 16px;
+    margin:12px 0 0; font-family:var(--body); font-size:13px; line-height:1.55;
   }
   .sh-specs dt{font-weight:800;}
   .sh-specs dd{margin:0; color:#444;}
   .sh-plans{margin-top:26px;}
+
+  /* ---- the 4px grid (shop page): every padding and gap a multiple of 4 ---
+     The rules above are the shop's own. These are shared with other pages
+     (the window's padding, community's drawers, the quiz's bits), so they're
+     only changed here, on the shop. */
+  :is(#wm-section, body) .wm-pad.sh-pad:not(.bleed){padding:28px 32px 36px;}
+  @media (max-width: 760px){
+    :is(#wm-section, body) .wm-pad.sh-pad:not(.bleed){padding:20px 20px 32px;}
+  }
+  .sh-drops .gi-drop > summary{padding:16px 20px; gap:16px;}
+  .sh-drops .gi-sum{gap:4px;}
+  .sh-drops .gi-body{padding:16px 20px 20px;}
+  .sh-drops .gi-body p{margin-bottom:16px;}
+  .sh-drops .gi-body .quiz-foot{gap:16px;}

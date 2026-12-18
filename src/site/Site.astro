@@ -110,7 +110,15 @@ if (section === "shop") ld.push({
   "@context": "https://schema.org", "@type": "Product",
   name: COPY.shop.product_name, description: page.description, brand: { "@type": "Brand", name: "dumb.co" },
   image: A.shopPhotos.map((u) => new URL(u, Astro.site ?? "https://dumb.co").href),
-  offers: { "@type": "Offer", price: "20.00", priceCurrency: "USD", url: canonical, availability: "https://schema.org/InStock" },
+  /* new and refurbished, from the shop's prices (src/content/shop.json); shipping is free */
+  offers: [[COPY.shop.price, "NewCondition"], [COPY.shop.refurbished_price, "RefurbishedCondition"]]
+    .map(([p, c]) => [Number(String(p || "").replace(/[^\d.]/g, "")), c] as const)
+    .filter(([n]) => n > 0)
+    .map(([n, c]) => ({
+      "@type": "Offer", price: n.toFixed(2), priceCurrency: "USD", url: canonical, availability: "https://schema.org/InStock",
+      itemCondition: `https://schema.org/${c}`,
+      shippingDetails: { "@type": "OfferShippingDetails", shippingRate: { "@type": "MonetaryAmount", value: "0", currency: "USD" }, shippingDestination: { "@type": "DefinedRegion", addressCountry: "US" } },
+    })),
   /* the Google reviews the page shows (src/content/reviews_snapshot.csv);
      Search Console asked for these two fields (Oct 15) */
   ...(REVIEWS.avg && REVIEWS.count ? { aggregateRating: {

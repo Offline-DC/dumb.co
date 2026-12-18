@@ -451,6 +451,7 @@
       .ph-item{display:flex; align-items:center; gap:16px;}
       .ph-item > img{flex:none; display:block; object-fit:cover;}
       .ph-item .ph-item-text{flex:1 0 0; min-width:0; display:flex; flex-direction:column; gap:4px;}
+      [data-ph-order1] .ph-item .ph-row{gap:16px;} /* name + price, 16 apart (2014:6657); shipping and tax rows stay 12 */
       .ph-indent{padding-left:80px;}
       .ph-ship-label{display:flex; flex-direction:column; gap:4px;}
       .ph-thumb{flex:none; width:36px; display:grid; place-items:center;}
