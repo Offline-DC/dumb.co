@@ -30,10 +30,13 @@
    result button, gift-card QR codes, links in emails). Those orders still
    send purchase.
 
-   Item IDs match offline-payments' GET /checkout/session/status, which names
-   each line item for this (routes/checkout.js statusSummary): dumbphone-2,
-   dumbphone-2-case (variant: the colour), dumbphone-slide (variant: the
-   colour); anything else, its Stripe product ID. Amounts are dollars, USD.
+   Item IDs: the purchase only knows each line item's Stripe product name
+   (GET /checkout/session/status, unchanged), so its item_id is that name,
+   lowercased with spaces as dashes: "Dumbphone 2" -> dumbphone-2, the same
+   id view_item uses. Kept on the website on purpose, not in offline-payments:
+   GA naming isn't the payments service's business. If a product is renamed
+   in Stripe, its purchases get the new id from then on. Amounts are
+   dollars, USD.
    purchase value is merchandise after discounts, without tax or shipping
    (EO's revenue definition); tax and shipping go in their own fields. */
 import { COPY } from "./lib/content";
@@ -45,7 +48,10 @@ const PHONE = { item_id: "dumbphone-2", item_name: "dumbphone 2", item_category:
   window.dcEcommerce = (function () {
     var LAYER = "gtmDataLayer";
     var BRAND = "Dumb";
-    var CATEGORY = { "dumbphone-2": "phone", "dumbphone-slide": "phone", "dumbphone-2-case": "accessory" };
+    /* "Dumbphone 2 " -> "dumbphone-2" */
+    var slug = function (name) {
+      return String(name || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    };
 
     function push(event, ecommerce, extra) {
       var l = (window[LAYER] = window[LAYER] || []);
@@ -89,16 +95,13 @@ const PHONE = { item_id: "dumbphone-2", item_name: "dumbphone 2", item_category:
       try { if (localStorage.getItem(key)) return; } catch (e) {}
       var items = (s.items || []).map(function (li) {
         var q = Number(li.quantity) || 1;
-        var it = {
-          item_id: li.item_id || li.name || "unknown",
-          item_name: li.item_name || li.name || "",
+        return {
+          item_id: slug(li.name) || "unknown",
+          item_name: String(li.name || "").trim().toLowerCase(),
           item_brand: BRAND,
           price: cents((Number(li.amount) || 0) / q),
           quantity: q,
         };
-        if (CATEGORY[it.item_id]) it.item_category = CATEGORY[it.item_id];
-        if (li.item_variant) it.item_variant = li.item_variant;
-        return it;
       });
       push("purchase", {
         transaction_id: sessionId,
