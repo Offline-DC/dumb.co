@@ -1,0 +1,17 @@
+---
+/* Step 3: Stripe's address form, and its summary from Pay on. */
+---
+          <!-- No label of ours: in "condensed" mode Stripe's address form brings its own. -->
+          <div class="group" data-ph-in="3" data-ph-order="2">
+            <div class="stripe-slot" id="shipping-element"></div>
+            <!-- Shown in the form's place from Pay on: Stripe requires the
+                 address form gone before it charges (server-only shipping). -->
+            <div class="ship-summary" data-ship-summary hidden>
+              <span class="ship-label">Shipping information</span>
+              <div class="ship-box">
+                <div class="ship-lines" data-ship-lines></div>
+                <button type="button" class="ship-edit" data-ship-edit>edit</button>
+              </div>
+            </div>
+            <p class="msg ph-only" data-ph-ship-msg role="alert"></p>
+          </div>

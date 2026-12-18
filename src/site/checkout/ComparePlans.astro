@@ -1,0 +1,34 @@
+---
+/* "compare plans": an accordion on phones (1557:1291 → 1653:19546). */
+import iconCheck from "../assets/checkout/icon-check.svg?url";
+import iconX from "../assets/checkout/icon-x.svg?url";
+import { phIcon, COMPARE } from "./shared";
+interface Props { path?: string }
+/* path: shown only on that answer's path (dumb.co/slide's "No"); none on /checkout */
+const { path } = Astro.props;
+---
+          <div class="compare" data-ph-in="2" data-slide-path-only={path}>
+            <!-- Phones: an accordion (1557:1291 → 1653:19546) -->
+            <button type="button" class="ph-compare-toggle ph-only" aria-expanded="false" aria-controls="compare-table" data-ph-compare>
+              <span>compare plans</span><img src={phIcon.chevron} alt="" width="20" height="20" />
+            </button>
+            <div class="ph-compare-body" data-ph-compare-body>
+            <div class="ph-compare-inner">
+            <table id="compare-table">
+              <thead><tr><th scope="col"><span class="ph-hide">compare plans</span><span class="ph-only">feature</span></th><th scope="col">dumb</th><th scope="col">dumber</th><th scope="col">dumbest</th></tr></thead>
+              <tbody>
+                {COMPARE.map(([feature, ...marks]) => (
+                  <tr>
+                    <td>{feature}</td>
+                    {marks.map((on) => (
+                      <td class="mark">{on
+                        ? <><img class="ok ph-hide" src={iconCheck} alt="included" width="14" height="10" /><img class="ph-only ph-mark is-yes" src={phIcon.yes} alt="included" width="14.35" height="10.33" /></>
+                        : <><img class="no ph-hide" src={iconX} alt="not included" width="16" height="16" /><img class="ph-only ph-mark" src={phIcon.no} alt="not included" width="16" height="16" /></>}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            </div>
+            </div>
+          </div>

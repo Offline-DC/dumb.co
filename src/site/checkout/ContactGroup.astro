@@ -1,0 +1,25 @@
+---
+/* Step 3's title, contact details (first and last name, email) and the
+   newsletter box (Figma 1666:6569, 1803:5144). */
+import iconPerson from "../assets/checkout/icon-person.svg?url";
+import iconMail from "../assets/checkout/icon-mail.svg?url";
+import { phCheckboxCheck } from "./shared";
+---
+          <h2 class="ph-h2 ph-title ph-only" data-ph-in="3">shipping information</h2>
+
+          <div class="group" data-ph-in="3" data-ph-order="1">
+            <span class="label" id="contact-label">contact details</span>
+            <div class="stack" role="group" aria-labelledby="contact-label">
+              <label class="stack-row"><img src={iconPerson} alt="" width="16" height="16" /><input type="text" name="first_name" placeholder="First name" autocomplete="given-name" maxlength="50" aria-label="first name" /></label>
+              <label class="stack-row"><img src={iconPerson} alt="" width="16" height="16" /><input type="text" name="last_name" placeholder="Last name" autocomplete="family-name" maxlength="50" aria-label="last name" /></label>
+              <label class="stack-row"><img src={iconMail} alt="" width="16" height="16" /><input type="email" name="email" placeholder="email@example.com" autocomplete="email" aria-label="email" /></label>
+            </div>
+            <p class="msg" data-contact-msg></p>
+            <!-- Newsletter opt-in (1803:5144). The whole label is the tap target.
+                 offline-payments saves it as metadata.newsletter. -->
+            <label class="check newsletter">
+              <input type="checkbox" name="newsletter" />
+              <span class="ph-cbox ph-only" aria-hidden="true"><span class="ph-check-box"><img src={phCheckboxCheck} alt="" width="11.75" height="8.75" /></span></span>
+              <span>subscribe to dumb’s newsletter to discover news from the dumb world</span>
+            </label>
+          </div>

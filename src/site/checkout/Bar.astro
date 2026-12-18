@@ -1,0 +1,12 @@
+---
+/* Phones: the sticky bar (back from step 2 on + continue to … / place order);
+   wider up the script moves it under the order summary. */
+import { phIcon } from "./shared";
+interface Props { label: string }
+const { label } = Astro.props;
+---
+    <!-- Phones: the sticky bar (back from step 2 on + continue to … / place order) -->
+    <div class="ph-bar" data-ph-bar>
+      <button type="button" class="ph-back" data-ph-back hidden>back</button>
+      <button type="button" class="ph-next" data-ph-next><span class="ph-next-label" data-ph-next-label>{label}</span><span class="ph-next-price" data-ph-next-price hidden><img src={phIcon.dot} width="4" height="4" alt="" /><span data-ph-next-amount></span></span><span class="spinner" aria-hidden="true"></span></button>
+    </div>

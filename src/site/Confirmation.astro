@@ -13,6 +13,15 @@
  *   error       the status couldn't be read
  * No customer data on the page. Styles: styles/30_confirm.css.
  *
+ * Dumbphone Slide orders (dumb.co/slide): that page marks the session in
+ * sessionStorage before paying (and ?product=slide works too), so this asks
+ * GET /checkout/slide/session/status instead, which also says swap: true |
+ * false. A swap ("Yes, I'm replacing my Dumbphone 2") gets the swap message:
+ * keep the Dumbphone 2 until the Slide arrives, then move the SIM; no
+ * activation. A Slide order gets no delivery time on this page (it's a
+ * pre-order; the receipt email has the timing): just "check ur email for ur
+ * receipt". "try again" goes back to /slide.
+ *
  * Motion (Figma, 3s once): the circle settles from 1.2x, the check is drawn
  * left to right, then the heading and the line fade up 16px. The check is the
  * design's own outlined SVG, so it's revealed with a clip, not a stroke trim.
@@ -27,7 +36,9 @@ const API_URL = import.meta.env.DEV ? "/__payments" : (import.meta.env.VITE_PAYM
     <div class="cf-icon" aria-hidden="true"><div class="cf-check"><img src={checkSvg} alt="" width="36.5" height="26.5" /></div></div>
     <div class="cf-txt">
       <h1>thank u!</h1>
-      <p class="cf-line">we’ve sent u an email with the order details. u’ll receive ur order in 6-10 business days.</p>
+      <p class="cf-line" data-cf-line="dp2">we’ve sent u an email with the order details. u’ll receive ur order in 6-10 business days.</p>
+      <p class="cf-line" data-cf-line="slide" hidden>check ur email for ur receipt.</p>
+      <p class="cf-line" data-cf-line="swap" hidden>Keep using your Dumbphone 2 until the Slide arrives, then move your SIM card over. Your plan and number stay the same.</p>
     </div>
   </section>
   <section class="cf-feedback" data-cf="processing" hidden>
@@ -39,7 +50,7 @@ const API_URL = import.meta.env.DEV ? "/__payments" : (import.meta.env.VITE_PAYM
   <section class="cf-feedback" data-cf="unpaid" hidden>
     <div class="cf-txt">
       <h1>not paid yet</h1>
-      <p class="cf-line">ur payment didn’t go through, so ur card hasn’t been charged. <a href={`${base}checkout`}>try again</a></p>
+      <p class="cf-line">ur payment didn’t go through, so ur card hasn’t been charged. <a href={`${base}checkout`} data-cf-retry>try again</a></p>
     </div>
   </section>
   <section class="cf-feedback" data-cf="error" hidden>
@@ -49,7 +60,7 @@ const API_URL = import.meta.env.DEV ? "/__payments" : (import.meta.env.VITE_PAYM
     </div>
   </section>
 </div>
-<script is:inline define:vars={{ API_URL }}>
+<script is:inline define:vars={{ API_URL, base }}>
 (function () {
   var show = function (state) {
     var el = document.querySelector('[data-cf="' + state + '"]');
@@ -72,9 +83,34 @@ const API_URL = import.meta.env.DEV ? "/__payments" : (import.meta.env.VITE_PAYM
     try { id = sessionStorage.getItem(KEY) || ""; } catch (e) {}
   }
   if (!/^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(id)) return show("error");
-  fetch(API_URL + "/checkout/session/status?session_id=" + encodeURIComponent(id))
-    .then(function (r) { if (!r.ok) throw new Error("http_" + r.status); return r.json(); })
+  // A Dumbphone Slide session (marked by dumb.co/slide, or ?product=slide)?
+  var slide = params.get("product") === "slide";
+  try {
+    var mark = JSON.parse(sessionStorage.getItem("dc-checkout-product") || "null");
+    if (mark && mark.session_id === id && mark.product === "slide") slide = true;
+    if (slide) sessionStorage.setItem("dc-checkout-product", JSON.stringify({ session_id: id, product: "slide" }));
+  } catch (e) {}
+  if (params.has("product")) {
+    params.delete("product");
+    var left = params.toString();
+    try { history.replaceState(history.state, "", location.pathname + (left ? "?" + left : "") + location.hash); } catch (e) {}
+  }
+  var status = function (path) {
+    return fetch(API_URL + path + "?session_id=" + encodeURIComponent(id))
+      .then(function (r) { if (!r.ok) throw new Error("http_" + r.status); return r.json(); });
+  };
+  if (slide) {
+    var retry = document.querySelector("[data-cf-retry]");
+    if (retry) retry.setAttribute("href", base + "slide");
+  }
+  (slide
+    ? status("/checkout/slide/session/status").catch(function () { return status("/checkout/session/status"); })
+    : status("/checkout/session/status"))
     .then(function (s) {
+      if (slide || s.swap === true) {
+        var line = s.swap === true ? "swap" : "slide";
+        document.querySelectorAll("[data-cf-line]").forEach(function (p) { p.hidden = p.getAttribute("data-cf-line") !== "slide" && p.getAttribute("data-cf-line") !== line; });
+      }
       if (s.status === "complete" && s.payment_status === "paid") show("paid");
       else if (s.status === "complete") show("processing");
       else show("unpaid");

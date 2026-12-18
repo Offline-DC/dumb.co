@@ -1,0 +1,11 @@
+---
+/* The "something went wrong" screen; "try again" goes back to the page. */
+interface Props { retry: string }
+const { retry } = Astro.props;
+---
+        <section class="screen" data-screen="error" hidden>
+          <h2>something went wrong</h2>
+          <p data-error-detail>ur card hasn't been charged. try again in a minute.</p>
+          <a class="pay" href={retry}>try again</a>
+          <p>still stuck? email <a href="mailto:support@dumb.co">support@dumb.co</a></p>
+        </section>

@@ -1,0 +1,27 @@
+---
+/* The <head> of the 4-step checkout pages (dumb.co/checkout, dumb.co/slide):
+   meta, icons, Stripe.js, the shared stylesheet (checkout.css) and the fonts.
+   Not in the sitemap, noindex, no analytics (the pages handle payment).
+   Anything a page adds (its own styles) goes in the slot, after these. */
+import checkoutCss from "./checkout.css?raw";
+import { PH_FONTS } from "./shared";
+interface Props { title: string }
+const { title } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{title}</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <!-- browser bar colour: the phone flow's off-white page (--ph-bg); the yellow
+       is only for the wider layout, whose left column is sunscreen -->
+  <meta name="theme-color" media="(max-width: 600px)" content="#fffef5" />
+  <meta name="theme-color" media="(min-width: 601px)" content="#faf594" />
+  <link rel="icon" type="image/png" href={`${base}favicon.png`} />
+  <link rel="icon" type="image/x-icon" href={`${base}favicon.ico`} />
+  <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+  <script is:inline src="https://js.stripe.com/clover/stripe.js"></script>
+  <style is:inline set:html={"\n" + checkoutCss + "  "}></style>
+  <style is:inline set:html={PH_FONTS(base)}></style>
+  <slot />

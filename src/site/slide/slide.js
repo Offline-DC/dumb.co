@@ -1,0 +1,550 @@
+/**
+ * dumb.co/slide's own parts of the 4-step checkout. The steps, Stripe's
+ * forms, the summaries and Pay are /checkout's (src/site/checkout/flow.js);
+ * this is only what the Slide does differently, as that file's hooks.
+ * src/pages/slide.astro inlines it after flow.js and starts the flow with
+ *
+ *   createCheckoutFlow({ ...CFG, thankYou: slideThankYou }, slidePage);
+ *
+ * CFG.slide: { TWILIO_API_URL, DEV_NO_TWILIO, PRICE_CENTS, PHOTOS }.
+ *
+ *   1 phone   the Slide, a required colour (pink / black, none at first) and
+ *             the required "Are you replacing your Dumbphone 2?" Yes / No.
+ *             Leaving step 1 makes the Stripe session for that answer.
+ *   2 plan    "No": the plan cards, as /checkout.
+ *     verify  "Yes": the Dumbphone 2's number → a texted 6-digit code (checked
+ *             as the 6th digit goes in) → a swap token, kept in memory only.
+ *             A "Yes" buyer never sees a plan or a monthly price.
+ *   3 info, 4 pay: /checkout's, plus the colour and plan | swap_token at Pay.
+ */
+const slideThankYou = (id) => `${CFG.base}thank-you?product=slide&session_id=${encodeURIComponent(id)}`;
+
+function slidePage(F) {
+  // Nothing in F may be called before the flow has started (hooks and event
+  // handlers run later): F's functions are defined further down flow.js.
+  const { $, api } = F;
+  const S = CFG.slide;
+  const $$ = (sel) => [...document.querySelectorAll(sel)];
+  const SHIP_LINE = "shipment expected late January or early February.";
+  const SESSION_RENEW_MS = 55 * 60 * 1000; // offline-payments' sessions last 60 minutes: renew a little before
+  const RENEWED = "this checkout timed out, so we started a fresh one. everything u typed is still here: enter ur card again, then place ur order.";
+  const NOT_CHARGED = "ur card hasn't been charged.";
+
+  // ---- Page state
+  let colour = null;     // "pink" | "black"
+  let replacing = null;  // "yes" | "no"
+  let swapPhone = "";    // the digits the code went to
+  let swapToken = null;  // from /slide_swap/verify; memory only
+  // The Stripe session: made on leaving step 1 (offline-payments prices it
+  // from the answer and colour), made again if the answer changes.
+  let mounted = false;        // a session's forms are on the page
+  let sessionAnswer = null;   // "new" | "swap": what it was made for
+  let sessionStale = false;   // offline-payments said answer_mismatch: make a new one
+  let sessionGen = 0;         // bumps on every new or dropped session; late answers from older ones are ignored
+  let sessionMadeAt = 0;
+  let sessionExpired = false; // offline-payments or Stripe said it's no longer open
+  let lastShip = null;        // the last complete address { next, phone }: kept across sessions
+  let confirmTried = false;   // confirm() was called on this session: it may have been paid
+
+  const step1Msg = $("[data-step1-msg]");
+  const payMsg = $("[data-pay-msg]");
+  const soldOut = () => F.show("soldout");
+  const answerCode = () => (replacing === "yes" ? "swap" : "new");
+  const statusType = (s) => { const st = s && s.status; return typeof st === "string" ? st : st && st.type; };
+  // past its time (or said to be): replaced before anything else is sent
+  const sessionOld = () => !!F.actions && (sessionExpired || statusType(F.session) === "expired" || Date.now() - sessionMadeAt > SESSION_RENEW_MS);
+  // a session that's gone (a card that has expired is the card's problem, not the session's)
+  const sessionGoneText = (t) => !/card/i.test(t) && /session_not_open|session_not_found|(session|checkout)[^.]*\b(expired|no longer (active|open)|not open)\b|\bexpired\b[^.]*(session|checkout)/i.test(t);
+  const isGone = (err) => sessionGoneText(String((err && err.message) || ""));
+  const scrollToEl = (node) => {
+    if (!node) return;
+    const top = node.getBoundingClientRect().top + window.scrollY - F.phTopH() - 16;
+    window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  };
+
+  // ---- The session
+  function drop() {
+    sessionGen++;
+    mounted = false;
+    sessionAnswer = null;
+    confirmTried = false;
+    F.dropSession();
+  }
+  // A session for the current answer, ready to use: true; or false with the
+  // reason in msgEl (sold out: the sold-out screen). A new one replaces one
+  // made for the other answer, or one that has run out; the shipping address
+  // typed for the old one goes straight on.
+  async function openSession(msgEl = step1Msg, { checked = false } = {}) {
+    const answer = answerCode();
+    if (F.actions && sessionAnswer === answer && !sessionStale && !sessionOld()) return true;
+    if (mounted && confirmTried && !checked && !(await oldSessionReplaceable(msgEl))) return false;
+    const keep = F.shipped || lastShip;
+    if (mounted) drop();
+    const gen = ++sessionGen;
+    msgEl.textContent = "";
+    let secret;
+    try {
+      const d = await api("/checkout/slide/session", { method: "POST", body: JSON.stringify({ shipping: "server", answer, color: colour }) });
+      secret = String((d && d.clientSecret) || "");
+      if (!secret.includes("_secret_")) throw new Error("no_client_secret");
+    } catch (err) {
+      if (gen !== sessionGen) return false;
+      if (err && err.message === "sold_out") { soldOut(); return false; }
+      msgEl.textContent = err && err.status === 429
+        ? "too many tries in a row. wait a few minutes, then try again."
+        : "checkout couldn't start. try again in a minute.";
+      return false;
+    }
+    if (gen !== sessionGen) return false;
+    // the answer changed while that was on its way: it's for the wrong path
+    if (answerCode() !== answer) return openSession(msgEl, { checked: true });
+    F.mountSession(secret);
+    mounted = true;
+    try {
+      if (!(await F.loadSession())) return false; // dropped meanwhile
+    } catch {
+      if (gen !== sessionGen) return false;
+      drop();
+      msgEl.textContent = "checkout couldn't start. try again in a minute.";
+      return false;
+    }
+    if (gen !== sessionGen) return false;
+    if (answerCode() !== answer) { drop(); return openSession(msgEl, { checked: true }); }
+    F.setSessionId(secret.split("_secret_")[0]);
+    sessionAnswer = answer;
+    sessionStale = false;
+    sessionExpired = false;
+    sessionMadeAt = Date.now();
+    F.render(F.actions.getSession());
+    F.look(F.step); // the pay step's card form takes Stripe's own look
+    // an address typed for an earlier session goes on this one, shown as its summary with "edit"
+    if (keep && (await F.pushAddress(keep.next)) && gen === sessionGen) F.lockShipping(keep.next, keep.phone);
+    F.setPayState();
+    F.redraw();
+    return true;
+  }
+  // Before a session is replaced: was it paid after all? (Stripe can say "no
+  // longer active" about a session a confirm() just completed.) Paid: the
+  // confirmation. Can't tell: it is NOT replaced (a new one could charge them
+  // twice); they're told to check their email, and "check again" asks again.
+  async function oldSessionReplaceable(msgEl) {
+    const id = F.sessionId;
+    if (!id) return true;
+    let status = null;
+    try {
+      const st = await api(`/checkout/slide/session/status?session_id=${encodeURIComponent(id)}`);
+      status = st && typeof st.status === "string" ? st.status : null;
+    } catch { /* unknown */ }
+    if (status === "complete") {
+      location.replace(slideThankYou(id));
+      return false;
+    }
+    if (status) return true; // "open" or "expired": nothing was paid on it
+    const again = F.el("button", "sl-link", "check again");
+    again.type = "button";
+    again.addEventListener("click", async () => {
+      if (F.busy || F.checking) return;
+      again.disabled = true;
+      F.busy = true; // nothing else (place order, continue) while this asks
+      F.setPayState();
+      let ok = false;
+      try { ok = await renewSession(msgEl); } finally { F.busy = false; F.setPayState(); }
+      // renewed: on the pay step the card has to go in again; elsewhere, carry on
+      if (ok) msgEl.textContent = F.step === 4 ? RENEWED : "";
+    });
+    msgEl.replaceChildren("couldn't check ur order. check ur email before trying again. ", again);
+    if (msgEl.offsetParent) msgEl.scrollIntoView({ block: "center", behavior: "smooth" });
+    return false;
+  }
+  // The session ran out: a new one, same answer and colour, everything typed
+  // kept, once the old one is known not to have been paid.
+  async function renewSession(msgEl) {
+    if (!(await oldSessionReplaceable(msgEl))) return false;
+    sessionExpired = true;
+    return openSession(msgEl, { checked: true });
+  }
+  // At Pay: renewed means a new card form, so they pay again on purpose.
+  async function renewForPay() {
+    if (await renewSession(payMsg)) throw Object.assign(new Error(RENEWED), { shown: true });
+    throw Object.assign(new Error("renew failed"), { silent: true }); // its message is on screen
+  }
+  // where a renewal's trouble is told: on the step the buyer is on
+  const stepMsg = () => (F.step === 4 ? payMsg : F.step === 3 ? $("[data-ph-ship-msg]")
+    : F.step === 2 ? (replacing === "yes" ? swapMsgEl() : $("[data-plan-msg]")) : step1Msg);
+
+  // ---- Colour (required, nothing picked at first)
+  const swatches = $$("[data-colour]");
+  const syncSwatchTab = () => swatches.forEach((b, i) => { b.tabIndex = (colour ? b.dataset.colour === colour : i === 0) ? 0 : -1; });
+  function setColour(c) {
+    colour = c;
+    swatches.forEach((b) => b.setAttribute("aria-checked", b.dataset.colour === c ? "true" : "false"));
+    $("[data-colour-caption]").textContent = c;
+    $("[data-colour-msg]").textContent = "";
+    step1Msg.textContent = "";
+    syncSwatchTab();
+    F.redraw();
+  }
+  swatches.forEach((b) => b.addEventListener("click", () => setColour(b.dataset.colour)));
+  syncSwatchTab();
+  $("[data-colours] .ph-swatches").addEventListener("keydown", (e) => {
+    const i = swatches.indexOf(document.activeElement);
+    if (i < 0 || !["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(e.key)) return;
+    e.preventDefault();
+    const next = swatches[(i + (e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : swatches.length - 1)) % swatches.length];
+    next.focus(); next.click();
+  });
+
+  // ---- Are you replacing your Dumbphone 2? (required, step 1)
+  const answerRadios = $$("input[name=replacing]");
+  function setReplacing(value) {
+    if (value === replacing) return;
+    const was = replacing;
+    replacing = value;
+    document.body.dataset.slidePath = value;
+    $("[data-replacing-msg]").textContent = "";
+    step1Msg.textContent = "";
+    if (value !== "yes") resetSwap(); // "No": the token goes
+    // step 2 is a different step now: it, and what follows, has to be done again
+    if (was) F.phMax = 1;
+    F.relabel();
+    F.redraw();
+  }
+  answerRadios.forEach((r) => r.addEventListener("change", () => { if (r.checked) setReplacing(r.value); }));
+  // Enter on an answer picks it; it never submits the form
+  document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.name === "replacing") { e.preventDefault(); e.target.click(); } });
+
+  // ---- "Yes": verify the Dumbphone 2 by a texted code
+  const phoneInput = $("#swap-phone");
+  const codeInput = $("#swap-code");
+  const sendBtn = $("[data-swap-send]");
+  const resendBtn = $("[data-swap-resend]");
+  const codeStatus = $("[data-code-status]");
+  const swapStep = (name) => $$("[data-swap-step]").forEach((x) => { x.hidden = x.dataset.swapStep !== name; });
+  // each part of the step has its message line under its own field
+  const swapMsgEl = () => (!$('[data-swap-step="code"]').hidden ? $("[data-code-msg]") : $("[data-swap-msg]"));
+  const say = (text) => {
+    $("[data-swap-msg]").textContent = "";
+    $("[data-code-msg]").textContent = "";
+    if (typeof text === "string") swapMsgEl().textContent = text;
+    else swapMsgEl().replaceChildren(text); // one node: the line's warning icon stays beside it
+  };
+  const twilio = (path, body) => (S.DEV_NO_TWILIO
+    // dev server without PUBLIC_ORDER_API_URL: never reach for production (the red line at the top says why)
+    ? Promise.reject(Object.assign(new Error("dev_no_twilio"), { status: 0 }))
+    : fetch(S.TWILIO_API_URL + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+      .then(async (res) => {
+        let b = null;
+        try { b = await res.json(); } catch {}
+        if (!res.ok) throw Object.assign(new Error((b && b.error) || `http_${res.status}`), { status: res.status, body: b });
+        return b;
+      }));
+
+  // The number, formatted as it's typed: (202) 555-0142, "+1 " first when
+  // it starts with the country code. Backspace / Delete next to a bracket,
+  // space or dash takes the digit beside it. What's sent is the digits.
+  const digitsOf = (v) => (String(v || "").match(/\d/g) || []).join("");
+  function formatPhone(digits) {
+    let cc = "", d = digits;
+    if (d[0] === "1") { cc = "+1 "; d = d.slice(1); } // no US area code starts with 1
+    d = d.slice(0, 10);
+    const text = d.length <= 3 ? d : d.length <= 6 ? `(${d.slice(0, 3)}) ${d.slice(3)}` : `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
+    return { text: cc + text, digits: (cc ? "1" : "") + d };
+  }
+  // the caret's place just after the k-th digit
+  const caretAt = (text, k) => {
+    if (k <= 0) return 0;
+    let n = 0;
+    for (let i = 0; i < text.length; i++) if (/\d/.test(text[i]) && ++n === k) return i + 1;
+    return text.length;
+  };
+  function setPhone(digits, k) {
+    const f = formatPhone(digits);
+    phoneInput.value = f.text;
+    const pos = caretAt(f.text, Math.min(k, f.digits.length));
+    if (document.activeElement === phoneInput) phoneInput.setSelectionRange(pos, pos);
+    $("[data-swap-msg]").textContent = "";
+  }
+  phoneInput.addEventListener("beforeinput", (e) => {
+    const back = e.inputType === "deleteContentBackward", fwd = e.inputType === "deleteContentForward";
+    if (!back && !fwd) return;
+    const v = phoneInput.value, s = phoneInput.selectionStart, en = phoneInput.selectionEnd;
+    if (s == null || s !== en) return; // a selection: the browser takes it out, then "input" tidies up
+    const digits = digitsOf(v);
+    const k = digitsOf(v.slice(0, s)).length; // digits before the caret
+    const at = back ? k - 1 : k;
+    if (at < 0 || at >= digits.length) return;
+    e.preventDefault();
+    setPhone(digits.slice(0, at) + digits.slice(at + 1), at);
+  });
+  phoneInput.addEventListener("input", () => {
+    const v = phoneInput.value;
+    const caret = phoneInput.selectionStart == null ? v.length : phoneInput.selectionStart;
+    setPhone(digitsOf(v), digitsOf(v.slice(0, caret)).length);
+  });
+
+  let resendTimer = 0;
+  function stopResendTimer() { clearInterval(resendTimer); resendTimer = 0; resendBtn.disabled = true; resendBtn.textContent = "resend code"; }
+  function startResendTimer() {
+    stopResendTimer();
+    let left = 30;
+    resendBtn.textContent = `resend code (${left}s)`;
+    resendTimer = setInterval(() => {
+      left -= 1;
+      if (left > 0) { resendBtn.textContent = `resend code (${left}s)`; return; }
+      stopResendTimer();
+      resendBtn.disabled = false;
+    }, 1000);
+  }
+  function resetSwap() {
+    swapToken = null;
+    swapPhone = "";
+    codeInput.value = "";
+    codeInput.readOnly = false;
+    codeStatus.textContent = "";
+    say("");
+    stopResendTimer();
+    swapStep("number");
+    F.redraw();
+  }
+  $$("[data-swap-change]").forEach((b) => b.addEventListener("click", () => { resetSwap(); phoneInput.focus(); }));
+  $("[data-choose-no]").addEventListener("click", () => {
+    F.phSetStep(1);
+    const no = answerRadios.find((r) => r.value === "no");
+    no.focus({ preventScroll: true });
+    no.closest(".plan").scrollIntoView({ block: "center", behavior: "smooth" });
+  });
+  const ERRORS = {
+    invalid_phone: "That doesn’t look like a US phone number. Check it and try again.",
+    too_many_requests: "Too many tries. Wait a bit, then try again.",
+    send_failed: "Couldn’t send a text right now, try again.",
+    invalid_code: "That code isn’t right or has expired. Check it, or resend a new one.",
+  };
+  // A plan set to cancel can't be swapped (offline-dc-twilio says so once the
+  // right code is in, or offline-payments at Pay). Told where "already
+  // swapped" is, on the number; that number can't go on with "Yes".
+  const cancelBlocked = new Set(); // national digits
+  const nationalOf = (digits) => (digits[0] === "1" ? digits.slice(1) : digits);
+  function planSetToCancel(digits) {
+    if (digits) cancelBlocked.add(nationalOf(digits));
+    resetSwap(); // the code field is cleared, back to the number
+    const line = F.el("span");
+    const mail = F.el("a", null, "support@dumb.co");
+    mail.href = "mailto:support@dumb.co";
+    line.append("the plan on this number is set to cancel, so it can’t be swapped for a Slide. answer No to get a Slide with a new plan, or email ", mail, " to keep ur plan first.");
+    say(line);
+  }
+  const swapError = (err) => {
+    const code = err && err.message;
+    if (ERRORS[code]) return ERRORS[code];
+    if (err && err.status === 429) return ERRORS.too_many_requests;
+    return "Couldn’t reach us just now. Check ur connection and try again.";
+  };
+  let swapBusy = false;
+  async function sendCode(digits) {
+    if (swapBusy) return;
+    say("");
+    const national = nationalOf(digits);
+    if (national.length !== 10) { say(ERRORS.invalid_phone); phoneInput.focus(); return; }
+    if (cancelBlocked.has(national)) { planSetToCancel(); phoneInput.focus(); return; }
+    swapBusy = true;
+    sendBtn.disabled = true;
+    resendBtn.disabled = true;
+    try {
+      await twilio("/slide_swap/start", { phone: digits });
+      swapPhone = digits;
+      codeInput.value = "";
+      swapStep("code");
+      startResendTimer();
+      codeInput.focus();
+    } catch (err) {
+      say(swapError(err));
+      if (swapPhone) resendBtn.disabled = false;
+    } finally {
+      swapBusy = false;
+      sendBtn.disabled = false;
+    }
+  }
+  sendBtn.addEventListener("click", () => sendCode(digitsOf(phoneInput.value)));
+  phoneInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sendCode(digitsOf(phoneInput.value)); } });
+  resendBtn.addEventListener("click", () => { codeInput.value = ""; sendCode(swapPhone); });
+  const masked = (digits) => `(•••) •••-${digits.slice(-4)}`;
+  // The code is checked as soon as it has 6 digits: typed, pasted or filled in from the text.
+  async function verifyCode() {
+    const code = digitsOf(codeInput.value);
+    if (swapBusy || code.length !== 6) return;
+    swapBusy = true;
+    codeInput.readOnly = true;
+    say("");
+    codeStatus.textContent = "checking…";
+    try {
+      const r = await twilio("/slide_swap/verify", { phone: swapPhone, code });
+      if (!r || typeof r.swap_token !== "string" || !r.swap_token) throw new Error("invalid_code");
+      swapToken = r.swap_token;
+      stopResendTimer();
+      $("[data-swap-verified]").textContent = `Verified: the Slide will replace the Dumbphone 2 on ${masked(swapPhone)}. You pay $95 for the phone; your plan doesn’t change.`;
+      swapStep("verified");
+      F.redraw();
+    } catch (err) {
+      if (err && err.message === "plan_set_to_cancel") { codeInput.readOnly = false; planSetToCancel(swapPhone); phoneInput.focus(); return; }
+      say(swapError(err));
+      codeInput.readOnly = false;
+      codeInput.focus();
+      codeInput.select();
+    } finally {
+      swapBusy = false;
+      codeInput.readOnly = false;
+      codeStatus.textContent = "";
+    }
+  }
+  codeInput.addEventListener("paste", (e) => {
+    if (codeInput.readOnly) return e.preventDefault(); // one being checked
+    // "ur dumb.co code is 123456": the 6-digit run, not every digit in the text
+    const text = (e.clipboardData && e.clipboardData.getData("text")) || "";
+    const m = text.match(/(?:^|\D)(\d{6})(?!\d)/) || text.replace(/\s|-/g, "").match(/^(\d{6})$/);
+    if (!m) return;
+    e.preventDefault();
+    codeInput.value = m[1];
+    codeInput.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  codeInput.addEventListener("input", () => {
+    const digits = digitsOf(codeInput.value).slice(0, 6);
+    if (codeInput.value !== digits) codeInput.value = digits;
+    $("[data-code-msg]").textContent = "";
+    if (digits.length === 6) verifyCode();
+  });
+  codeInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); verifyCode(); } });
+
+  // ---- The hooks (see flow.js)
+  const DIMS = { small: [64, 80], large: [104, 130], thumb: [36, 45] };
+  const phoneLine = () => (replacing === "yes" ? "dumbOS, no SIM: u move the one from ur Dumbphone 2" : replacing === "no" ? "dumbOS + SIM card" : "dumbOS");
+  return {
+    deferSession: true,
+    // before the session: the summaries show the phone at its price
+    placeholderSession: () => {
+      const price = { minorUnitsAmount: S.PRICE_CENTS };
+      return { lineItems: [{ name: "Dumbphone Slide", quantity: 1, subtotal: price, total: price }], total: { total: price }, discountAmounts: [] };
+    },
+    stepName: (n) => (n === 2 && replacing === "yes" ? "verify" : ["phone", "plan", "info", "pay"][n - 1]),
+    nextLabel: (n) => (n === 1
+      ? (replacing === "yes" ? "continue to verify" : replacing === "no" ? "continue to plan" : "continue")
+      : ["", "continue to info", "continue to pay", "place order"][n - 1]),
+    // the plan counts only on "No": on "Yes" there is none, whatever was picked before
+    noPlan: () => replacing !== "no",
+    checkPhone: () => {
+      let first = null;
+      if (!colour) { $("[data-colour-msg]").textContent = "pick a color to continue"; first = swatches[0]; }
+      if (!replacing) { $("[data-replacing-msg]").textContent = "choose yes or no to continue"; first = first || answerRadios[0]; }
+      if (first) { scrollToEl(first.closest(".sl-colours, .sl-q") || first); first.focus({ preventScroll: true }); return false; }
+      return openSession(); // the session for this answer (made now, or again if the answer changed)
+    },
+    checkStep2: () => {
+      if (replacing !== "yes") return null; // "No": the plan, as /checkout
+      if (swapToken) return true;
+      if (cancelBlocked.has(nationalOf(digitsOf(phoneInput.value)))) { planSetToCancel(); return false; } // that number can't
+      say("verify ur Dumbphone number to continue.");
+      (swapPhone ? codeInput : phoneInput).focus();
+      return false;
+    },
+    beforeGo: async () => !(F.step > 1 && sessionOld()) || renewSession(stepMsg()),
+    onStep: (n) => { if (n === 4 && !F.busy) payMsg.textContent = ""; }, // a message from an earlier try doesn't greet them
+    // our own name: the session starts on one SKU's price until Pay picks the colour's
+    phoneName: () => `dumbphone slide${colour ? ` · ${colour}` : ""}`,
+    // the shipping date: on the phone card only
+    phoneLines: () => [F.el("p", "ph-weak", phoneLine()), F.el("p", "ph-weak sl-ship", SHIP_LINE)],
+    phoneImage: (size) => {
+      const [w, h] = DIMS[size] || DIMS.small;
+      const pic = F.img((S.PHOTOS[colour] || S.PHOTOS.black)[size] || S.PHOTOS.black.small, w, h);
+      pic.alt = colour ? `Dumbphone Slide in ${colour}` : "Dumbphone Slide";
+      return pic;
+    },
+    summaryNoPlan: () => {
+      if (replacing !== "yes") return null;
+      const nx = F.el("div", "ph-sum-next");
+      nx.append(F.el("p", "ph-strong", "no monthly charge"), F.el("p", "ph-weak", "ur Dumbphone 2’s plan and number move to the Slide. nothing changes on ur bill."));
+      return nx;
+    },
+    // offline-payments or Stripe said the session is gone: a new one (step 3: then the address again)
+    addressFailed: async (ship, msgEl) => {
+      if (ship.next) lastShip = { next: ship.next, phone: ship.phone };
+      if (!isGone(ship.err)) return undefined;
+      sessionExpired = true;
+      if (msgEl === payMsg) return renewForPay();
+      return (await renewSession(msgEl)) ? "retry" : "stop";
+    },
+    // everything the steps ask for, earlier steps first
+    payCheck: (bad) => {
+      let first = null;
+      if (!colour) { $("[data-colour-msg]").textContent = "pick a color"; first = swatches[0]; }
+      if (!replacing) { $("[data-replacing-msg]").textContent = "choose yes or no"; first = first || answerRadios[0]; }
+      else if (replacing === "yes" && !swapToken) { swapStep(swapPhone ? "code" : "number"); say("verify ur Dumbphone number first."); first = first || (swapPhone ? codeInput : phoneInput); }
+      return first || bad;
+    },
+    beforePay: async () => { if (sessionOld()) await renewForPay(); },
+    // exactly one of plan ("No") or swap_token ("Yes"); offline-payments picks the price from the answer and colour
+    detailsBody: (body) => {
+      body.color = colour;
+      if (replacing === "yes") { delete body.plan; body.swap_token = swapToken; }
+    },
+    detailsFailed: async (err, ur) => {
+      const code = err && err.message;
+      if (code === "swap_not_verified") {
+        const reason = err.body && err.body.reason;
+        const phone = swapPhone;
+        resetSwap();
+        F.phSetStep(2);
+        if (reason === "plan_set_to_cancel") planSetToCancel(phone);
+        else say(reason === "already_swapped" ? "That Dumbphone 2 already has a Slide on order. Choose No, or contact support."
+          : "Ur verification ran out. Send a new code to ur Dumbphone and try again.");
+        phoneInput.focus();
+        throw Object.assign(new Error(code), { silent: true }); // its message is on the verify step
+      }
+      if (code === "answer_mismatch") {
+        // made for the other answer: step 1 again; continuing makes a new session
+        sessionStale = true;
+        drop();
+        F.phMax = 1;
+        F.phSetStep(1);
+        step1Msg.textContent = "ur order changed since u started. check ur color and answer, then continue again.";
+        throw Object.assign(new Error(code), { silent: true });
+      }
+      if (code === "sold_out") { soldOut(); throw Object.assign(new Error(code), { silent: true }); }
+      const m = err ? code : ur && ur.error && ur.error.message;
+      if (sessionGoneText(String(m || ""))) await renewForPay();
+      if (err) throw err; // its own code, for payReason
+    },
+    beforeConfirm: () => {
+      // so /thank-you asks for the Slide's status (swap: true | false)
+      try { sessionStorage.setItem("dc-checkout-product", JSON.stringify({ session_id: F.sessionId, product: "slide" })); } catch {}
+      confirmTried = true; // from here on, this session may get paid
+    },
+    confirmFailed: async (r) => {
+      const em = String(((r.error && (r.error.code || r.error.type)) || "") + " " + ((r.error && r.error.message) || ""));
+      if (sessionGoneText(em)) await renewForPay();
+    },
+    payReason: (err) => {
+      const m = String((err && err.message) || "");
+      if (/invalid_color/.test(m)) return `pick a color, then try again. ${NOT_CHARGED}`;
+      if (/swap_check_failed/.test(m)) return `our payment system didn't answer. try again in a minute. ${NOT_CHARGED}`;
+      if (isGone(err)) { sessionExpired = true; return `this checkout timed out. try again and we'll start a fresh one. ${NOT_CHARGED}`; }
+      return null;
+    },
+    ready: () => {
+      // a complete address is kept for the next session (a new answer, or a timed-out one)
+      F.onShip("change", (e) => {
+        const v = e && e.value, a = (v && v.address) || {};
+        if (e && e.complete && v.name && a.line1 && a.city && a.state && a.postal_code && a.country) {
+          lastShip = { next: { name: v.name, address: { line1: a.line1, line2: a.line2 || "", city: a.city, state: a.state, postal_code: a.postal_code, country: a.country } }, phone: v.phone || "" };
+        }
+      });
+      // an answer the browser kept from before a reload counts
+      const kept = answerRadios.find((r) => r.checked);
+      if (kept) setReplacing(kept.value);
+      F.relabel();
+      // sold out already? Say so straight away. If this can't be asked, nothing
+      // waits on it: making the session (leaving step 1) checks again.
+      api("/checkout/slide/availability")
+        .then((r) => { if (r && r.sold_out === true) soldOut(); })
+        .catch(() => {});
+    },
+  };
+}

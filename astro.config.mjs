@@ -26,6 +26,14 @@ const site = process.env.SITE_URL || "https://dumb.co";
    call VITE_PAYMENT_API_URL directly. */
 const envFile = (f) => existsSync(f) ? readFileSync(f, "utf8").match(/^VITE_PAYMENT_API_URL=(.*)$/m)?.[1]?.trim() : undefined;
 const paymentsApi = (process.env.VITE_PAYMENT_API_URL || envFile(".env.development.local") || envFile(".env") || "https://offline-payments-cf16686ef076.herokuapp.com").replace(/\/$/, "");
+/* Dev server only: /__twilio/* goes to offline-dc-twilio for dumb.co/slide's
+   phone check, the same way. Only to PUBLIC_ORDER_API_URL as set for dev (the
+   environment, or the .env files Vite reads in dev) -- never a production
+   default: with it unset there's no /__twilio, and /slide says so on the page. */
+const devEnv = (name) => process.env[name] || [".env.development.local", ".env.local", ".env.development", ".env"]
+  .map((f) => (existsSync(f) ? readFileSync(f, "utf8").match(new RegExp(`^${name}=(.*)$`, "m"))?.[1]?.trim() : undefined))
+  .find(Boolean);
+const twilioApi = (devEnv("PUBLIC_ORDER_API_URL") || "").replace(/\/$/, "");
 const hidden = new Set(LEGACY_ROUTES.filter((r) => r.sitemap === false).map((r) => r.path));
 
 export default defineConfig({
@@ -57,7 +65,9 @@ export default defineConfig({
           // noindex pages: listing them here too would tell Google two opposite things
           "mobile", "quiz",
           // the order confirmation: noindex, reached only from a Stripe payment
-          "thank-you"].includes(path);
+          "thank-you",
+          // the Dumbphone Slide pre-order checkout: noindex, linked only by hand
+          "slide"].includes(path);
       },
     }),
   ],
@@ -73,6 +83,14 @@ export default defineConfig({
           // the API only sees a server-to-server call, so no browser Origin to vet
           configure: (proxy) => proxy.on("proxyReq", (req) => req.removeHeader("origin")),
         },
+        ...(twilioApi ? {
+          "/__twilio": {
+            target: twilioApi,
+            changeOrigin: true,
+            rewrite: (p) => p.replace(/^\/__twilio/, ""),
+            configure: (proxy) => proxy.on("proxyReq", (req) => req.removeHeader("origin")),
+          },
+        } : {}),
       },
     },
     resolve: {

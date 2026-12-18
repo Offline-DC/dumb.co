@@ -1,0 +1,14 @@
+---
+/* Step 3's two questions, fields that drag taller (Figma "survey" 1932:7691). */
+import { phIcon } from "./shared";
+---
+          <div class="group" data-ph-in="3" data-ph-order="3">
+            <label class="label" for="why">why do u wanna dumb down?</label>
+            <!-- Figma "survey" 1932:7691: a field that drags taller from its corner grip -->
+            <div class="ph-grow"><textarea class="text-input" id="why" name="why" rows="1" maxlength="300" autocomplete="off"></textarea><span class="ph-grow-grip" aria-hidden="true"><img src={phIcon.expand} alt="" width="16" height="16" /></span></div>
+          </div>
+
+          <div class="group" data-ph-in="3" data-ph-order="4">
+            <label class="label" for="referral">how did u hear about us?</label>
+            <div class="ph-grow"><textarea class="text-input" id="referral" name="referral" rows="1" maxlength="300" autocomplete="off"></textarea><span class="ph-grow-grip" aria-hidden="true"><img src={phIcon.expand} alt="" width="16" height="16" /></span></div>
+          </div>

@@ -1,0 +1,47 @@
+/* dumb.co/slide's own rules, after the 4-step checkout's shared stylesheet
+   (src/site/checkout/checkout.css, the same one dumb.co/checkout uses). */
+    /* "Yes" / "No": each path's own parts (before an answer, neither) */
+    body:not([data-slide-path="yes"]) [data-slide-path-only="yes"],
+    body:not([data-slide-path="no"]) [data-slide-path-only="no"]{display:none !important;}
+    /* colour: like the case card's swatches, under the phone card */
+    .sl-colours{display:flex; flex-direction:column; gap:8px; padding:16px; border:1px solid var(--ph-stroke); border-radius:16px;}
+    .sl-colours .ph-swatches{margin-left:-8px;}
+    /* the question: plan cards' look, stacked, "No" (the usual answer) first with a "most common" tag */
+    .sl-q{display:flex; flex-direction:column; gap:16px;}
+    .sl-q .plans{display:flex; flex-direction:column; gap:12px;}
+    .sl-common{display:inline-block; margin-left:8px; padding:2px 8px; border-radius:10px; background:var(--ph-sunscreen); color:var(--ph-strong); font-weight:400; font-size:12px; line-height:16px; vertical-align:1px; white-space:nowrap;}
+    /* sold out: the steps' look (Cheltenham heading, the phones on the pink card, the dark button), centred */
+    .sl-soldout{display:flex; flex-direction:column; align-items:center; gap:16px; max-width:520px; margin:0 auto; padding:48px 24px 64px;}
+    .sl-soldout[hidden]{display:none;}
+    .sl-soldout .ph-h2{font-size:var(--ph-h2, 36px); font-weight:700; line-height:1.1; color:var(--ph-strong);} /* over .screen h2 */
+    .sl-soldout .ph-sub{margin:0; font-size:17px; line-height:1.5; letter-spacing:-.34px; color:var(--ph-weak);} /* over .screen p */
+    .sl-soldout .ph-weak{margin:0; font-size:14px; line-height:1.5; letter-spacing:-.28px; color:var(--ph-weak);}
+    .body[data-view="soldout"] .ph-head{padding-top:24px; padding-bottom:24px;} /* the stepper, which sizes the header, is hidden here */
+    .sl-soldout .ph-weak a{color:var(--ph-link);}
+    .sl-soldout-phones{display:flex; justify-content:center; gap:16px; margin-bottom:8px; padding:16px 32px; border-radius:16px; background:var(--ph-pink-fill);}
+    .sl-soldout-phones img{display:block; width:104px; height:130px; object-fit:contain;}
+    .sl-soldout-home{flex:none; width:100%; max-width:360px; margin-top:8px; text-decoration:none;}
+    @media (max-width:600px){ .sl-soldout{padding-top:32px;} .sl-soldout-phones img{width:80px; height:100px;} }
+    /* verify (step 2 on "Yes") */
+    .sl-verify{display:flex; flex-direction:column; gap:16px; max-width:520px;}
+    .sl-field{display:flex; flex-direction:column; gap:12px;}
+    .sl-field .label{margin:0 !important;}
+    .sl-field .msg{margin:0;}
+    .sl-links{display:flex; flex-wrap:wrap; gap:4px 16px;}
+    .sl-link{margin:0; padding:4px 0; border:0; background:none; font:inherit; font-size:14px; letter-spacing:-.28px; color:var(--ph-link); text-decoration:underline; text-underline-offset:2px; cursor:pointer;}
+    .sl-link:disabled{color:var(--ph-weak); text-decoration:none; cursor:default;}
+    .sl-verify .ph-weak a{color:var(--ph-link);}
+    .sl-verify .msg a{color:inherit; text-decoration:underline; text-underline-offset:2px;}
+    /* the code is checked as its 6th digit goes in: "checking…" under it meanwhile */
+    .sl-status{margin:0; font-size:14px; line-height:1.5; letter-spacing:-.28px; color:var(--ph-weak);}
+    .sl-status:empty{display:none;}
+    .sl-code[readonly]{opacity:.6;}
+    .sl-verified{display:flex; gap:8px; align-items:flex-start; margin:0; padding:16px; border-radius:8px; background:#14140c0d;}
+    .sl-verified img{flex:none; width:16px; height:16px; margin-top:4px;}
+    .sl-ship{color:var(--ph-strong) !important;}
+    @media (max-width:600px){ .sl-link{padding:10px 0;} }
+    /* dev server only, PUBLIC_ORDER_API_URL unset: can't miss it */
+    .sl-dev-warn{position:sticky; top:0; z-index:10; margin:0; padding:12px 24px; background:#df1b41; color:#fff; font:700 15px/1.4 -apple-system, BlinkMacSystemFont, sans-serif;}
+    .sl-dev-warn code{font-weight:800;}
+    /* "check again" inside an error line (an order whose status couldn't be read) */
+    .msg .sl-link{flex:none; padding:0; white-space:nowrap; font-size:inherit; color:inherit;}

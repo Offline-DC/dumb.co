@@ -1,0 +1,265 @@
+---
+/**
+ * dumb.co/slide -- the Dumbphone Slide pre-order checkout (Slide checkout
+ * spec, Dec 17 2026). The same 4-step checkout as dumb.co/checkout: its
+ * pieces (src/site/checkout/: head and stylesheet, stepper, plan step, info
+ * step, pay step, order summary, bar) and its script (flow.js), with the
+ * Slide's differences passed in -- the markup below, and the script's hooks in
+ * src/site/slide/slide.js. A change to /checkout's look or steps shows here too.
+ *
+ * Steps: 1 phone → 2 plan | verify → 3 info → 4 pay.
+ *   1 phone   the Slide ($95), a required colour (pink / black, none picked at
+ *             first) and the required "Are you replacing your Dumbphone 2?"
+ *             Yes / No. Continue is refused until both are answered.
+ *   2 plan    "No": the plan cards, as /checkout.
+ *     verify  "Yes": the Dumbphone 2's number → a texted 6-digit code, checked
+ *             as its 6th digit goes in → a swap token (memory only). A "Yes"
+ *             buyer never sees a plan or a monthly price: the step, its
+ *             stepper name and the summary follow the answer. Changing the
+ *             answer starts the later steps again; "No" drops the token.
+ *   3 info    contact, Stripe's address, the two questions (as /checkout).
+ *   4 pay     Stripe's card form, "place order".
+ * No cases, no promotion codes. "shipment expected late January or early
+ * February." is on the step 1 phone card only.
+ *
+ * Talks to offline-payments (VITE_PAYMENT_API_URL, as /checkout; /__payments
+ * on the dev server):
+ *   GET  /checkout/slide/availability     → { sold_out } on load: true shows the sold-out
+ *                                         screen at once; a failed call blocks nothing
+ *   POST /checkout/slide/session          { shipping: "server", answer: "new" | "swap", color }
+ *                                         → { clientSecret }, when the buyer leaves step 1;
+ *                                         a new one if they come back and change the answer.
+ *                                         409 { error: "sold_out" } → sold-out screen
+ *   POST /checkout/slide/session/address  { session_id, name, address }   as /checkout
+ *   POST /checkout/slide/session/details  { session_id, color, plan | swap_token,
+ *                                           buyer_name, why, referral, newsletter,
+ *                                           confirmed_billing: true }
+ *                                         400 swap_not_verified → verify again
+ *                                         400 answer_mismatch → back to step 1, new session
+ *                                         409 sold_out → sold-out screen
+ *   GET  /checkout/slide/session/status   before a session that may have been paid is replaced
+ * A session lasts 60 minutes (offline-payments). One that has run out is
+ * replaced with a new one for the same answer and colour, keeping everything
+ * typed (the address goes straight onto the new one) -- but only once the old
+ * one is known not to have been paid. Only the card has to be entered again.
+ * And to offline-dc-twilio (PUBLIC_ORDER_API_URL, as /activate; on the dev
+ * server through /__twilio, and only to a PUBLIC_ORDER_API_URL set for dev --
+ * unset, the page says so instead of reaching production):
+ *   POST /slide_swap/start   { phone }        → { status: "sent_if_eligible" }
+ *                                            400 invalid_phone, 429 too_many_requests, 502 send_failed
+ *   POST /slide_swap/verify  { phone, code }  → { swap_token }   400 invalid_code,
+ *                                            409 plan_set_to_cancel
+ * /checkout's plan-tax call isn't used: the monthly charge reads "$x/mo + tax".
+ *
+ * After paying, Stripe returns to dumb.co/thank-you?product=slide (offline-
+ * payments' CHECKOUT_SLIDE_RETURN_URL); the page also marks the session in
+ * sessionStorage, so the confirmation asks /checkout/slide/session/status.
+ *
+ * Photos: src/site/slide/photos.ts. Not in the nav or the sitemap, noindex,
+ * no analytics (the page handles payment).
+ */
+import { phIcon, PLANS } from "../site/checkout/shared";
+import CheckoutHead from "../site/checkout/CheckoutHead.astro";
+import Stepper from "../site/checkout/Stepper.astro";
+import OrderCards from "../site/checkout/OrderCards.astro";
+import PaySummary from "../site/checkout/PaySummary.astro";
+import ScreenError from "../site/checkout/ScreenError.astro";
+import PlanTitle from "../site/checkout/PlanTitle.astro";
+import ContactGroup from "../site/checkout/ContactGroup.astro";
+import PlanPicker from "../site/checkout/PlanPicker.astro";
+import ComparePlans from "../site/checkout/ComparePlans.astro";
+import SurveyGroups from "../site/checkout/SurveyGroups.astro";
+import ShippingGroup from "../site/checkout/ShippingGroup.astro";
+import PayGroup from "../site/checkout/PayGroup.astro";
+import PayFooter from "../site/checkout/PayFooter.astro";
+import SummarySide from "../site/checkout/SummarySide.astro";
+import Bar from "../site/checkout/Bar.astro";
+import { checkoutScript } from "../site/checkout/client";
+import slideCss from "../site/slide/slide.css?raw";
+import slideJs from "../site/slide/slide.js?raw";
+import { slidePhotos } from "../site/slide/photos";
+import phSwPink from "../site/assets/checkout/figma-phone/swatch-pink.svg?url";
+import phSwPinkOn from "../site/assets/checkout/figma-phone/swatch-pink-selected.svg?url";
+import phSwBlack from "../site/assets/checkout/figma-phone/swatch-black.svg?url";
+import phSwBlackOn from "../site/assets/checkout/figma-phone/swatch-black-selected.svg?url";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const PHOTOS = await slidePhotos();
+
+const PUBLISHABLE_KEY = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || "";
+/* offline-payments, as on /checkout. In dev, /__payments is the dev server's pass-through (astro.config.mjs). */
+const API_URL = import.meta.env.DEV ? "/__payments" : (import.meta.env.VITE_PAYMENT_API_URL || "https://offline-payments-cf16686ef076.herokuapp.com").replace(/\/$/, "");
+/* offline-dc-twilio: production by default, as on /activate; PUBLIC_ORDER_API_URL
+   points it at the sandbox. The dev server never falls back to production: it
+   goes through /__twilio (astro.config.mjs) to the PUBLIC_ORDER_API_URL set for
+   dev, and with none set the page says so (DEV_NO_TWILIO). */
+const TWILIO_ENV = (import.meta.env.PUBLIC_ORDER_API_URL || "").replace(/\/$/, "");
+const TWILIO_API_URL = import.meta.env.DEV ? "/__twilio" : TWILIO_ENV || "https://offline-dc-backend-ba4815b2bcc8.herokuapp.com";
+const DEV_NO_TWILIO = import.meta.env.DEV && !TWILIO_ENV;
+const DEV_ON_LIVE = import.meta.env.DEV && PUBLISHABLE_KEY.startsWith("pk_live_");
+
+/* Display only, until the session's own line item is in (Stripe charges the price offline-payments picks). */
+const PRICE_CENTS = 9500;
+
+/* The Slide comes in pink and black only. */
+const COLOURS = [
+  { colour: "pink", swatch: [phSwPink, phSwPinkOn] },
+  { colour: "black", swatch: [phSwBlack, phSwBlackOn] },
+];
+// "No" first: most buyers are getting a new phone. Both stay unpicked: the
+// question is required.
+const ANSWERS = [
+  ["no", "No, it’s a new phone", "a new phone with its own SIM. u pick a plan next.", "most common"],
+  ["yes", "Yes, it’s replacing my Dumbphone 2", "move ur SIM over and keep ur plan and number. we text u a code to check.", null],
+];
+
+/* The script: /checkout's (src/site/checkout/flow.js) with the Slide's hooks. */
+const script = checkoutScript(
+  {
+    PUBLISHABLE_KEY, API_URL, DEV_ON_LIVE, DEMO_FREE: false, base, PLANS, phIcon,
+    paths: {
+      session: "/checkout/slide/session",
+      address: "/checkout/slide/session/address",
+      details: "/checkout/slide/session/details",
+      cases: null, promo: null, planTax: null,
+    },
+    planFromQuery: false,
+    slide: { TWILIO_API_URL, DEV_NO_TWILIO, PRICE_CENTS, PHOTOS },
+  },
+  `${slideJs}\ncreateCheckoutFlow({ ...CFG, thankYou: slideThankYou }, slidePage);`,
+);
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <CheckoutHead title="Dumbphone Slide pre-order - dumb.co">
+    <style is:inline set:html={slideCss}></style>
+  </CheckoutHead>
+</head>
+<body data-ph-view-other>
+  {DEV_NO_TWILIO && <p class="sl-dev-warn" role="alert">dev server: PUBLIC_ORDER_API_URL isn't set, so the "Yes" path can't text a code. Set it to the sandbox (offline-dc-twilio) in <code>.env.development.local</code> and restart npm run dev. It won't fall back to production.</p>}
+  <div class="body">
+    <Stepper />
+
+    <div class="ph-work">
+    <aside class="left" aria-label="ur phone">
+      <div class="col">
+        <!-- Step 1: the phone (drawn by the script), its colour, then the question -->
+        <OrderCards>
+          <div class="sl-colours" data-colours>
+            <span class="ph-strong" id="sl-colour-label">color</span>
+            <div class="ph-swatches" role="radiogroup" aria-labelledby="sl-colour-label" aria-required="true">
+              {COLOURS.map((c) => (
+                <button type="button" class="ph-swatch" role="radio" aria-checked="false" aria-label={c.colour} data-colour={c.colour}>
+                  <img class="off" src={c.swatch[0]} alt="" width="30" height="30" />
+                  <img class="on" src={c.swatch[1]} alt="" width="30" height="30" />
+                </button>
+              ))}
+            </div>
+            <p class="ph-weak" data-colour-caption aria-live="polite">pick a color</p>
+            <p class="msg" data-colour-msg aria-live="polite"></p>
+          </div>
+        </OrderCards>
+
+        <section class="sl-q ph-only" data-ph-in="1" aria-labelledby="sl-q-title">
+          <h3 class="ph-h3" id="sl-q-title">Are you replacing your Dumbphone 2?</h3>
+          <div class="plans" role="radiogroup" aria-labelledby="sl-q-title" aria-describedby="sl-q-hint" aria-required="true">
+            {ANSWERS.map(([v, label, line, tag]) => (
+              <label class="plan">
+                <input type="radio" name="replacing" value={v} />
+                <span class="ph-radio" aria-hidden="true"><img class="off" src={phIcon.radioOff} alt="" width="48" height="48" /><img class="on" src={phIcon.radioOn} alt="" width="48" height="48" /></span>
+                <span class="plan-main">
+                  <span class="plan-head"><span class="plan-tier">{label}{tag && <span class="sl-common">{tag}</span>}</span></span>
+                  <span class="plan-line">{line}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <p class="ph-sub" id="sl-q-hint">Buying for someone else or adding a line? Choose No.</p>
+          <p class="msg" data-replacing-msg aria-live="polite"></p>
+          <p class="msg" data-step1-msg role="alert"></p>
+        </section>
+
+        <PaySummary />
+      </div>
+    </aside>
+
+    <main class="right">
+      <div class="col">
+        <section class="screen" data-screen="loading" aria-live="polite"><h2>one sec…</h2></section>
+
+        <!-- Sold out (the cap is reached, or SLIDE_CAP=0): on opening the page,
+             at "continue", or at "place order" (nothing is charged then). -->
+        <section class="screen sl-soldout" data-screen="soldout" hidden>
+          <div class="sl-soldout-phones" aria-hidden="true">
+            <img src={PHOTOS.pink.large} alt="" width="104" height="130" />
+            <img src={PHOTOS.black.large} alt="" width="104" height="130" />
+          </div>
+          <h2 class="ph-h2">the slide is sold out</h2>
+          <p class="ph-sub">pre-orders for the dumbphone slide are closed for now.</p>
+          <a class="ph-next sl-soldout-home" href={base}>back to dumb.co</a>
+          <p class="ph-weak">questions? email <a href="mailto:support@dumb.co">support@dumb.co</a></p>
+        </section>
+
+        <ScreenError retry={`${base}slide`} />
+
+        <form data-screen="form" hidden novalidate>
+          <!-- Step 2 on "No": the plan, as /checkout -->
+          <PlanTitle path="no" />
+          <ContactGroup />
+          <PlanPicker path="no" />
+          <ComparePlans path="no" />
+
+          <!-- Step 2 on "Yes": verify the Dumbphone 2 by a texted code (no plan anywhere) -->
+          <div class="ph-title ph-only" data-ph-in="2" data-slide-path-only="yes">
+            <h2 class="ph-h2">verify ur Dumbphone 2</h2>
+            <p class="ph-sub">You pay $95 for the phone now. No monthly charge: your plan and number stay the same.</p>
+          </div>
+          <div class="group sl-verify" data-ph-in="2" data-slide-path-only="yes">
+            <div class="sl-field" data-swap-step="number">
+              <label class="label" for="swap-phone">Your Dumbphone number</label>
+              <input class="text-input" id="swap-phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="(202) 555-0123" enterkeyhint="send" />
+              <p class="msg" data-swap-msg role="alert"></p>
+              <button type="button" class="ph-chip ph-chip-wide" data-swap-send>send code</button>
+            </div>
+            <div class="sl-field" data-swap-step="code" hidden>
+              <p class="ph-sub">If that number is on an active Dumbphone plan, we just texted it a 6-digit code.</p>
+              <label class="label" for="swap-code">6-digit code</label>
+              <input class="text-input sl-code" id="swap-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" placeholder="123456" enterkeyhint="done" />
+              <p class="sl-status" data-code-status aria-live="polite"></p>
+              <p class="msg" data-code-msg role="alert"></p>
+              <div class="sl-links">
+                <button type="button" class="sl-link" data-swap-resend disabled>resend code</button>
+                <button type="button" class="sl-link" data-swap-change>use a different number</button>
+              </div>
+              <p class="ph-weak">Not getting it? <button type="button" class="sl-link" data-choose-no>Choose No</button> or <a href="mailto:support@dumb.co">contact support</a>.</p>
+            </div>
+            <div class="sl-field" data-swap-step="verified" hidden>
+              <p class="sl-verified"><img src={phIcon.yes} alt="" width="16" height="16" /><span data-swap-verified></span></p>
+              <div class="sl-links"><button type="button" class="sl-link" data-swap-change>use a different number</button></div>
+            </div>
+          </div>
+
+          <SurveyGroups />
+
+          <ShippingGroup />
+
+          <PayGroup>
+            <p class="terms" data-ph-in="4" data-slide-path-only="yes">You’ll be charged $95 plus tax now, with free shipping. No monthly charge.<br />By confirming your payment, you allow Offline DC Inc. to charge you for this payment in accordance with their terms.</p>
+            <p class="terms" data-ph-in="4" data-slide-path-only="no">By confirming your payment, you allow Offline DC Inc. to charge you for this payment and future payments in accordance with their terms.</p>
+          </PayGroup>
+        </form>
+
+        <PayFooter />
+      </div>
+    </main>
+
+    <SummarySide />
+    </div>
+
+    <Bar label="continue" />
+  </div>
+
+  <script is:inline set:html={script}></script>
+</body>
+</html>

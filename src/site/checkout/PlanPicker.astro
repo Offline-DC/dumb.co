@@ -1,0 +1,25 @@
+---
+/* Step 2's plan cards (Figma 1557:1291): radios the script reads as
+   input[name=plan]; [data-ph-badge] / [data-ph-then] show a plan code. */
+import { phIcon, PLANS, PH_PLAN_LINE } from "./shared";
+interface Props { path?: string }
+/* path: shown only on that answer's path (dumb.co/slide's "No"); none on /checkout */
+const { path } = Astro.props;
+---
+          <fieldset class="group" data-ph-in="2" data-slide-path-only={path}>
+            <legend class="label">choose ur monthly phone plan</legend>
+            <div class="plans">
+              {PLANS.map((p) => (
+                <label class="plan" data-ph-plan={p.tier}>
+                  <input type="radio" name="plan" value={p.tier} />
+                  <span class="ph-radio ph-only" aria-hidden="true"><img class="off" src={phIcon.radioOff} alt="" width="48" height="48" /><img class="on" src={phIcon.radioOn} alt="" width="48" height="48" /></span>
+                  <span class="plan-main">
+                    <span class="plan-head"><span class="plan-tier">{p.tier}</span><span class="ph-badge ph-only" data-ph-badge hidden></span><span class="plan-price"><span class="ph-hide">{p.price}</span><span class="ph-only">{p.price.replace("/mo", "")}</span></span></span>
+                    <span class="plan-line"><span class="ph-hide">{p.line}</span><span class="ph-only">{PH_PLAN_LINE[p.tier]}</span></span>
+                    <span class="ph-then ph-only" data-ph-then hidden>then {p.price}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            <p class="msg" data-plan-msg></p>
+          </fieldset>
