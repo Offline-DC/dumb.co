@@ -73,13 +73,15 @@ const API_URL = import.meta.env.DEV ? "/__payments" : (import.meta.env.VITE_PAYM
   // carry it along (site.js keeps the address's ?query when it routes).
   var KEY = "dc-confirmation-session";
   var params = new URLSearchParams(location.search);
-  var id = params.get("session_id") || "";
-  if (id) {
+  // (Site.astro has normally taken it out of the address already, before
+  // the analytics scripts load: then it's in dcConfirmationSession.)
+  var id = params.get("session_id") || window.dcConfirmationSession || "";
+  if (params.has("session_id")) {
     try { sessionStorage.setItem(KEY, id); } catch (e) {}
     params.delete("session_id");
     var rest = params.toString();
     try { history.replaceState(history.state, "", location.pathname + (rest ? "?" + rest : "") + location.hash); } catch (e) {}
-  } else {
+  } else if (!id) {
     try { id = sessionStorage.getItem(KEY) || ""; } catch (e) {}
   }
   if (!/^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(id)) return show("error");
@@ -111,7 +113,11 @@ const API_URL = import.meta.env.DEV ? "/__payments" : (import.meta.env.VITE_PAYM
         var line = s.swap === true ? "swap" : "slide";
         document.querySelectorAll("[data-cf-line]").forEach(function (p) { p.hidden = p.getAttribute("data-cf-line") !== "slide" && p.getAttribute("data-cf-line") !== line; });
       }
-      if (s.status === "complete" && s.payment_status === "paid") show("paid");
+      if (s.status === "complete" && s.payment_status === "paid") {
+        show("paid");
+        // GA4 purchase, once per session (Ecommerce.astro); never in the way
+        try { if (window.dcEcommerce) window.dcEcommerce.purchase(id, s); } catch (e) {}
+      }
       else if (s.status === "complete") show("processing");
       else show("unpaid");
     })
