@@ -1,36 +1,36 @@
 {
   "pages": {
     "home": {
-      "title": "dumb.co | dumbphone 2 - $45 phone ($30 refurbished), plans from $15.99/mo",
-      "description": "The dumbphone 2 is a $45 companion phone ($30 refurbished) that syncs with your smartphone - texts, calls, maps, rideshare - minus the doomscroll. Free shipping, plans from $15.99/mo."
+      "title": "dumb.co | companion phones for life offline",
+      "description": "Find out how a companion phone can keep calls and maps close, and try spending less time on your smartphone with dumb.co and Month Offline."
     },
     "shop": {
-      "title": "Buy the dumbphone 2: $45 new, $30 refurbished, plans from $15.99/mo - dumb.co",
-      "description": "$45 phone hardware ($30 refurbished) with custom dumbOS and a SIM. Free shipping. Unlimited call and text, maps, Signal, rideshare, hotspot. Plans from $15.99/mo, 4 month minimum."
+      "title": "Shop dumb.co | buy dumb smartphone essentials",
+      "description": "Shop dumb smartphone essentials at dumb.co. Find the dumbphone 2 and dumb phone accessories for days when you want to leave your smartphone behind."
     },
     "about": {
-      "title": "About the team behind the dumbphone 2 - dumb.co",
-      "description": "dumb.co was born in Washington, DC in 2025, out of Month Offline: a 30-day challenge to ditch our smartphones. Meet the team behind the dumbphone 2."
+      "title": "What is dumb.co? Our story and team",
+      "description": "dumb.co grew out of Month Offline in Washington, DC. Meet the neighbors who started the challenge and went on to make the dumbphone 2."
     },
     "community": {
-      "title": "Month Offline & community events - dumb.co",
-      "description": "Everything dumb.co organizes together: Month Offline, the 30-day smartphone-free challenge, and project xtraordinary, funded dumb downs on campus."
+      "title": "Try digital minimalism with Month Offline | dumb.co",
+      "description": "Curious about the Luddite movement or neo-Luddite ideas? Try digital minimalism with Month Offline meetups or get funding for a local project."
     },
     "press": {
-      "title": "Press coverage of the dumbphone 2 - dumb.co",
-      "description": "Coverage of dumb.co and the dumbphone 2, from The Atlantic, The Washington Post, CNN, The Guardian, Dazed, Axios and more."
+      "title": "Dumbphone 2 reviews & press coverage | dumb.co",
+      "description": "Read a hands-on dumbphone 2 review from VICE and see how TIME and The Atlantic have covered dumb.co, the phone and Month Offline."
     },
     "memories": {
-      "title": "Memories: photos from our events - dumb.co",
-      "description": "Photos from dumb.co events: the Month Offline gallery in New York, DC Pride, and what's coming next."
+      "title": "Memories & photos from our phone-free events | dumb.co",
+      "description": "Browse our event gallery for photos from Month Offline in New York and DC Pride in Washington, DC."
     },
     "faq": {
-      "title": "FAQ: how the dumbphone 2 works - dumb.co",
-      "description": "How the dumbphone 2 works: activation, syncing with your smartphone, which apps are on it, two-factor auth, plans and billing."
+      "title": "What is a dumb phone? | dumb.co FAQ",
+      "description": "A dumb phone handles basics like calls and texts. See what the dumbphone 2 adds and find answers about SIM activation, syncing and everyday use."
     },
     "contact": {
-      "title": "Contact support - dumb.co",
-      "description": "Get help with your dumbphone 2 from a real person: support@dumb.co or 404-716-3605. Mon-Fri 8am-9pm EST, Sat-Sun 10am-2pm EST."
+      "title": "Contact dumb.co customer service & support",
+      "description": "Get dumbphone 2 help from dumb.co customer service. Email support@dumb.co or call 404-716-3605 to check order status, ask about billing, and change or cancel a plan."
     }
   },
   "site_description": "Buy the \"world's best dumb phone\" for only $45 ($30 refurbished), with free shipping. The dumbphone 2 syncs w/ ur smartphone --contacts, messages, Rideshare, Maps.",
@@ -39,9 +39,10 @@
   "share_image_alt": "Dumbphone 2 - everything u need 2 go out: smrt txt, whatsapp, rideshare, maps and more",
   "support_email": "support@dumb.co",
   "support_phone": "404-716-3605",
-  "contact_heading": "Contact Us",
+  "contact_heading": "Contact dumb.co customer service",
+  "contact_sub": "Email support@dumb.co or call 404-716-3605 to reach a real person. We can help with dumbphone 2 setup, billing, plan changes and orders.",
   "support_heading": "Support",
-  "support_tagline": "100% human support, always.",
+  "support_tagline": "",
   "hours": [
     {
       "days": "Mon–Fri",
@@ -52,5 +53,7 @@
       "hours": "10am – 2pm EST"
     }
   ],
+  "contact_more_heading": "Customer service hours and dumbphone 2 support",
+  "contact_more": "### Phone support hours (EST)\nMonday to Friday, 8 am to 9 pm\nSaturday and Sunday, 10 am to 2 pm\n\n### Orders and replacements\nFor order status, shipping questions, or replacements: include your order number if you have it. See our [replacement and refund policy](/faq#replacements-and-refunds-policy) in the FAQ.\n\n### Billing and plan changes\nContact us for help with a charge, to change your plan, or cancel service. If you cancel before the 4-month minimum is up, billing continues until the minimum is met.\n\n### Before you order\nSee what’s included when you [shop the dumbphone 2](/shop).",
   "social_line": "dumb.co boycotts all social media"
 }

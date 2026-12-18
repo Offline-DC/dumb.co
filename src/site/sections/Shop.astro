@@ -26,8 +26,9 @@ const refurbUrl = (() => {
   <div class="dots dots-narrow" set:html={DOTS_SHOP_NARROW()} />
   <div class="hero-in">
     <div>
-      <H data-page-h="h2">{c.product_name}</H>
-      <p class="hero-lines">{c.hero_lines.map((l) => <span>{l}</span>)}</p>
+      <H data-page-h="h2">{c.heading || c.product_name}</H>
+      {c.hero_lines.length > 0 && <p class="hero-lines">{c.hero_lines.map((l) => <span>{l}</span>)}</p>}
+      {c.hero_sub && <p class="hero-sub" set:html={rich(c.hero_sub)} />}
       <div class="sh-ctas">
         <a class="sh-cta" href={c.checkout_url} target="_blank" rel="noopener">{c.buy_button}</a>
         {refurbUrl && <a class="sh-cta sh-cta-2" href={refurbUrl} target="_blank" rel="noopener">{c.buy_refurbished_button}</a>}
@@ -143,6 +144,13 @@ const refurbUrl = (() => {
       ))}
     </div>
   </div>
+
+  {(c.more_heading || c.more) && (
+    <div class="shop-more">
+      {c.more_heading && <h2 class="more-h">{c.more_heading}</h2>}
+      <Fragment set:html={paras(c.more)} />
+    </div>
+  )}
 
   <!-- once someone has read to the bottom, ask them (Matteo) -->
   <div class="sh-end">

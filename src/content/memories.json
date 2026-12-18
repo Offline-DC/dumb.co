@@ -1,5 +1,7 @@
 {
-  "heading": "Memories",
+  "heading": "Memories from our phone-free events",
+  "sub": "Flip through photos from Month Offline, DC Pride and other dumb.co gatherings.",
+  "more_heading": "Phone-free event gallery",
   "events": [
     {
       "name": "baird x dumb.co",
@@ -14,7 +16,7 @@
       "name": "Month Offline gallery",
       "when": "August 2026",
       "where": "New York, NY",
-      "blurb": "",
+      "blurb": "Flip through the gallery from our New York gathering. If you’d like to try the 30-day challenge yourself, learn how to [join a Month Offline group or start one in your neighborhood](/community). If you’d like a phone with calls and maps for the month, explore [the dumbphone 2 in the shop](/shop).",
       "video": "",
       "photos": [
         {
@@ -56,7 +58,7 @@
       "name": "DC Pride",
       "when": "June 2026",
       "where": "Washington, DC",
-      "blurb": "",
+      "blurb": "See how we spent Pride in the city where dumb.co got its start.",
       "video": "",
       "photos": [
         {

@@ -13,6 +13,8 @@ const H = Astro.props.h1 ? "h1" : "h2";
   <div class="gi-in">
     <H class="sec-h" data-page-h="h2">{c.heading}</H>
     {c.lede && <p class="gi-lede" set:html={rich(c.lede)} />}
+    {c.more_heading && <h2 class="more-h">{c.more_heading}</h2>}
+    {c.more_intro && <Fragment set:html={paras(c.more_intro, "gi-more")} />}
     <div class="gi-drops">
       {c.programs.map((pg) => (
         <details class="gi-drop">
@@ -32,6 +34,7 @@ const H = Astro.props.h1 ? "h1" : "h2";
         </details>
       ))}
     </div>
+    {c.more_outro && <Fragment set:html={paras(c.more_outro, "gi-more")} />}
     <div class="gi-foot">
       <span>{c.footer_text}</span>
       {c.footer_email && <a href={`mailto:${c.footer_email}`}>{c.footer_email}</a>}

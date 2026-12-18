@@ -26,8 +26,9 @@
    (gtag/js?id=G-6J99WZC0Y0&cx=c&gtm=...), ~180 KiB and ~120 ms of main
    thread on a phone, with no tags in the container to use it (Electric
    Orange's Oct 28 Lighthouse audit). Anything that pushes events FOR GTM
-   (e.g. a purchase event on a checkout-confirmation page) pushes to
-   window.gtmDataLayer. */
+   pushes to window.gtmDataLayer. The GA4 ecommerce events don't go through
+   GTM: Ecommerce.astro sends them to this gtag directly (Dec 18 2026), and
+   GTM is due to come off the site once EO has removed its changes. */
 const GTM_ID = "GTM-KRDL288W";
 const GTM_LAYER = "gtmDataLayer";
 ---

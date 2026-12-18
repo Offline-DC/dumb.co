@@ -126,14 +126,14 @@ export const COPY = {
       }];
     }),
   ) as Record<string, { title: string; description: string }>,
-  home: pick(home, "home", ["headline", "body", "button", "intro"]),
-  about: pick(about, "about", ["heading", "body", "sign_off"]),
+  home: pick(home, "home", ["headline", "body", "button", "intro_heading", "intro"]),
+  about: pick(about, "about", ["heading", "body", "more_heading", "more", "sign_off"]),
   shop: {
     ...pick(shop, "shop", [
-      "product_name", "buy_button", "buy_refurbished_button", "price", "refurbished_price", "plan_line",
+      "product_name", "heading", "hero_sub", "buy_button", "buy_refurbished_button", "price", "refurbished_price", "plan_line",
       "included_title", "essentials_title",
       "specs_title", "specs_intro", "plans_title", "plans_sub", "plans_note",
-      "quiz_button", "reviews_heading", "end_heading", "end_line",
+      "quiz_button", "reviews_heading", "more_heading", "more", "end_heading", "end_line",
     ]),
     checkout_url: checkout,
     hero_lines: strings(shop, "hero_lines"),
@@ -145,7 +145,9 @@ export const COPY = {
       .filter((x) => x.label),
   },
   community: {
-    ...pick(community, "community", ["heading", "lede", "footer_text", "footer_email"]),
+    ...pick(community, "community", [
+      "heading", "lede", "more_heading", "more_intro", "more_outro", "footer_text", "footer_email",
+    ]),
     programs: objs(community, "programs")
       .filter((x) => !hidden(x) && text(x, "name"))
       .map((x) => ({
@@ -158,17 +160,17 @@ export const COPY = {
   },
   contact: {
     ...pick(settings, "settings", [
-      "support_email", "support_phone", "contact_heading", "support_heading",
-      "support_tagline", "social_line",
+      "support_email", "support_phone", "contact_heading", "contact_sub", "support_heading",
+      "support_tagline", "contact_more_heading", "contact_more", "social_line",
     ]),
     hours: objs(settings, "hours")
       .map((x) => ({ days: text(x, "days"), hours: text(x, "hours") }))
       .filter((x) => x.days || x.hours),
   },
-  press: pick(press, "press", ["heading", "contact_email"]),
-  memories: { heading: text(memories, "heading", "memories") },
+  press: pick(press, "press", ["heading", "sub", "contact_email", "more_heading", "more"]),
+  memories: pick(memories, "memories", ["heading", "sub", "more_heading"]),
   faq: {
-    ...pick(faq, "faq", ["heading", "sub", "general_tab", "tech_tab", "videos_tab"]),
+    ...pick(faq, "faq", ["heading", "sub", "more_heading", "general_tab", "tech_tab", "videos_tab", "more_outro"]),
     questions: objs(faq, "questions")
       .filter((x) => !hidden(x) && text(x, "question") && text(x, "answer"))
       .map((x) => ({

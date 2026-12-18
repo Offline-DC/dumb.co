@@ -45,6 +45,14 @@ function createCheckoutFlow(CFG, page) {
     ...(CFG.paths || {}),
   };
   let hk = {}; // the page's hooks (set once the flow starts)
+  // ?for=<key>: a partner's page (dumb.co/checkout?for=dumbwireless). Sent
+  // with the session request; offline-payments picks that page's phone price
+  // and shipping (CHECKOUT_PHONE_VARIANTS there) and refuses a key it doesn't
+  // know. Nothing else on the page changes: cases, plans and Pay are the same.
+  const FOR_KEY = String(new URLSearchParams(location.search).get("for") || "").trim();
+  // Partner products are named for the 3PL ("NEW dumbphone 2 (dumbwireless)");
+  // the buyer reads "dumbphone 2".
+  const partnerName = (n) => (FOR_KEY ? String(n || "").replace(/^\s*new\s+/i, "").replace(/\s*\([^)]*\)\s*$/, "") : n);
     const $ = (sel) => document.querySelector(sel);
     const screens = document.querySelectorAll("[data-screen]");
     // Every width gets the 4-step layout: body[data-ph-step]. Set as soon as
@@ -359,11 +367,13 @@ function createCheckoutFlow(CFG, page) {
       const planOff = () => !!(hk.noPlan && hk.noPlan());
       const planInput = () => (planOff() ? null : form.querySelector("input[name=plan]:checked"));
       // The session: made now (/checkout), or by the page later (hk.deferSession: /slide, on leaving step 1).
-      const clientSecret = hk.deferSession ? null : api(PATHS.session, { method: "POST", body: JSON.stringify({ ...(hk.sessionBody ? hk.sessionBody() : {}), shipping: "server" }) }).then((d) => {
+      const clientSecret = hk.deferSession ? null : api(PATHS.session, { method: "POST", body: JSON.stringify({ ...(hk.sessionBody ? hk.sessionBody() : {}), shipping: "server", ...(FOR_KEY ? { for: FOR_KEY } : {}) }) }).then((d) => {
         sessionId = String(d.clientSecret).split("_secret_")[0];
         return d.clientSecret;
       });
-      if (clientSecret) clientSecret.catch(() => fail("checkout couldn't load. try again in a minute."));
+      if (clientSecret) clientSecret.catch((e) => fail(e && e.message === "unknown_checkout"
+        ? "this checkout link isn't right. check the link u were sent, or shop at dumb.co."
+        : "checkout couldn't load. try again in a minute."));
 
       // Stripe's Elements, dressed like the mockup's fields.
       const appearance = {
@@ -509,7 +519,7 @@ function createCheckoutFlow(CFG, page) {
         const head = document.createElement("div");
         head.className = "line-head";
         const nm = document.createElement("span");
-        nm.textContent = li.name;
+        nm.textContent = partnerName(li.name);
         const amt = document.createElement("span");
         amt.textContent = money(li.subtotal) || money(li.total);
         head.append(nm, amt);
@@ -1591,7 +1601,7 @@ function createCheckoutFlow(CFG, page) {
       let phShipRegular = null; // { amt, text }: the last regular shipping rate seen
       // "shipping", with when it ships on a line under it, as the plan row's
       // "starting 8 days after shipping": the Dumbphone 2's, or the page's own
-      const SHIP_NOTE = "ships in 5-7 business days";
+      const SHIP_NOTE = "expect in 5-7 business days";
       function shipLabel() {
         const note = hk.shipNote ? hk.shipNote() : SHIP_NOTE;
         if (!note) return "shipping";
@@ -1755,7 +1765,7 @@ function createCheckoutFlow(CFG, page) {
           const it = el("div", "ph-item");
           const txt = el("div", "ph-item-text");
           const head = el("div", "ph-row");
-          head.append(el("span", "ph-strong", hk.phoneName ? hk.phoneName(phoneLi) : phoneLi.name.toLowerCase()), priceOf(phoneLi));
+          head.append(el("span", "ph-strong", hk.phoneName ? hk.phoneName(phoneLi) : partnerName(phoneLi.name).toLowerCase()), priceOf(phoneLi));
           txt.append(head, ...(hk.phoneLines ? hk.phoneLines(phoneLi) : [el("p", "ph-weak", "dumbOS + SIM card")]));
           it.append(hk.phoneImage ? hk.phoneImage(wide ? "large" : "small") : wide ? img(phImg.phoneLg, 104, 130) : img(phImg.phone, 64, 80), txt);
           pc.append(it);
@@ -1848,7 +1858,7 @@ function createCheckoutFlow(CFG, page) {
           const th = el("span", "ph-thumb");
           const c = isCaseName(li.name) ? colourOf(li.name) : null;
           th.append(c ? img(PH_CASE_IMAGES[c] || "", 36, 32) : hk.phoneImage ? hk.phoneImage("thumb") : img(phImg.phone, 36, 45));
-          const name = c ? `case · ${colourLabel(c)}${li.quantity > 1 ? ` × ${li.quantity}` : ""}` : hk.phoneName ? hk.phoneName(li) : li.name.toLowerCase();
+          const name = c ? `case · ${colourLabel(c)}${li.quantity > 1 ? ` × ${li.quantity}` : ""}` : hk.phoneName ? hk.phoneName(li) : partnerName(li.name).toLowerCase();
           const r = el("div", "ph-row");
           r.style.flex = "1 0 0";
           r.append(el("span", null, name), priceOf(li));

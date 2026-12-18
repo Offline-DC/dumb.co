@@ -1,15 +1,25 @@
 /**
  * Turning CMS text into markup, at build time. Everything a CMS user types is
- * escaped; on top of that there are three bits of formatting, because the
+ * escaped; on top of that there are a few bits of formatting, because the
  * copy already uses them:
  *   **bold** (and ***bold***)
  *   [words](https://...)   a link; [words](plans) opens the plans drawer
+ *   [words](/faq)          a link to another section of the site (/shop,
+ *                          /faq#a-question ...); it opens in the window
+ *                          without a page load, like the nav
  *   a line break           stays a line break; a blank line starts a paragraph
+ *   ### words              (paras only) a paragraph whose first line starts
+ *                          with ### -- that line is a small heading (h3)
  *
  * These return HTML strings for Astro's set:html. They mirror what the
  * prototype's esc()/lines()/rich()/paras() produced, so the pages read the
  * same as before.
  */
+import { NAV } from "../nav";
+
+const BASE = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const SLUG_KEY: Record<string, string> = Object.fromEntries(NAV.map((n) => [n.slug, n.key]));
+
 export const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -25,6 +35,13 @@ export function rich(s: unknown): string {
       const raw = u.replace(/&amp;/g, "&");
       if (/^(mailto|tel):/i.test(raw)) return `<a href="${u}">${t}</a>`;
       if (/^https?:\/\//i.test(raw)) return `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+      /* a page of this site: /shop, /faq#slug, / (home). data-go lets
+         site.js open the section in place instead of loading a page */
+      const own = raw.match(/^\/([a-z0-9-]*)\/?(#[\w-]+)?$/i);
+      if (own) {
+        const slug = own[1].toLowerCase(), hash = own[2] || "", key = SLUG_KEY[slug];
+        return `<a href="${BASE}${slug}${hash}"${key ? ` data-go="${key}"` : ""}>${t}</a>`;
+      }
       return t;
     })
     .replace(/\n/g, "<br/>"));
@@ -50,7 +67,11 @@ export function autolink(h: string): string {
 
 export const paras = (s: unknown, cls?: string) =>
   String(s || "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
-    .map((p) => `<p${cls ? ` class="${cls}"` : ""}>${rich(p)}</p>`).join("");
+    .map((p) => {
+      const h = p.match(/^###\s+(.+?)\s*(?:\n([\s\S]*))?$/);
+      if (!h) return `<p${cls ? ` class="${cls}"` : ""}>${rich(p)}</p>`;
+      return `<h3>${rich(h[1])}</h3>` + (h[2] && h[2].trim() ? `<p${cls ? ` class="${cls}"` : ""}>${rich(h[2].trim())}</p>` : "");
+    }).join("");
 
 export const starRow = (n: number) =>
   `<span class="stars">${"★".repeat(n)}${"☆".repeat(5 - n)}</span>`;

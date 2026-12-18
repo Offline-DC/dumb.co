@@ -165,6 +165,13 @@ const SITE = JSON.parse(document.getElementById('site-data').textContent);
         const raw = u.replace(/&amp;/g, '&');
         if(/^(mailto|tel):/i.test(raw)) return `<a href="${u}">${t}</a>`;
         if(/^https?:\/\//i.test(raw)) return `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+        /* a section of this site, as in lib/html.ts: opens in place */
+        const own = raw.match(/^\/([a-z0-9-]*)\/?(#[\w-]+)?$/i);
+        if(own){
+          const slug = own[1].toLowerCase(), hash = own[2] || '';
+          const key = Object.keys(ROUTES).find(k => ROUTES[k] === slug);
+          return `<a href="${key ? hrefFor(key) : BASE + slug}${hash}"${key ? ` data-go="${key}"` : ''}>${t}</a>`;
+        }
         return t;
       })
       .replace(/\n/g, '<br/>');
@@ -253,6 +260,7 @@ const SITE = JSON.parse(document.getElementById('site-data').textContent);
 
   function openSection(key){
     if(!sections[key]) return;
+    const wasOpen = openKey;
     if(typeof stopSnake === 'function') stopSnake();
     /* the duck only walks while the window is in the egg; opening a section
        from that state used to leave it walking over the open window */
@@ -283,6 +291,9 @@ const SITE = JSON.parse(document.getElementById('site-data').textContent);
     if(key === 'faq') loadFaq();
     if(key === 'shop' && typeof loadReviews === 'function') loadReviews();
     if(key === 'shop' && typeof plansDrawer === 'function') plansDrawer();
+    /* GA4 view_item (src/site/Ecommerce.astro): once per visit to shop.exe,
+       not again when it's only redrawn (a breakpoint crossing reopens it) */
+    if(key === 'shop' && wasOpen !== 'shop' && window.dcEcommerce) window.dcEcommerce.viewItem();
   }
 
   /* One h1 on the page, about the address showing (EO audit): the section's
@@ -1155,12 +1166,21 @@ function plansDrawer(){}
     });
   }
   wireNavLinks();
+  /* links in the copy to another section ([words](/faq) in the CMS, written
+     as <a data-go="faq"> by lib/html.ts) open it the same way; a #question
+     on a /faq link opens that question */
   document.addEventListener('click', (e) => {
-    const a = e.target.closest && e.target.closest('a.navitem[data-slug]');
+    const a = e.target.closest && e.target.closest('a.navitem[data-slug], a[data-go]');
     if(!a) return;
     if(e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const key = a.dataset.key || a.dataset.go;
+    if(!ROUTES[key]) return;
     e.preventDefault();
-    openSection(a.dataset.key);
+    openSection(key);
+    if(a.hash && !USE_HASH){
+      try{ history.replaceState(history.state, '', location.pathname + location.search + a.hash); }catch(err){}
+      if(key === 'faq' && typeof faqOpenFromHash === 'function') faqOpenFromHash();
+    }
   });
 
   legacyHash();

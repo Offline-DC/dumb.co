@@ -14,10 +14,11 @@ import { COPY } from "./lib/content";
 import { A } from "./lib/assets";
 import { MEMORIES } from "./lib/data";
 import { REVIEWS } from "./lib/reviews";
-import { lines } from "./lib/html";
+import { lines, paras } from "./lib/html";
 import { NAV, EXE, BLEED, type SectionKey } from "./nav";
 import Section from "./Section.astro";
 import Analytics from "./Analytics.astro";
+import Ecommerce from "./Ecommerce.astro";
 import Confirmation from "./Confirmation.astro";
 /* public/fonts.css, inlined: as a <link> it blocked the first paint and the
    Helvetica file could only start once it had arrived (Oct 28 audit) */
@@ -35,6 +36,7 @@ import "./styles/22_snake.css";
 import "./styles/28_keys.css";
 import "./styles/29_responsive.css";
 import "./styles/30_confirm.css";
+import "./styles/31_more.css";
 
 /* confirm: the order confirmation (/thank-you): the home desktop, with
    confirmation.exe in the window instead of the carousel (Confirmation.astro) */
@@ -108,7 +110,9 @@ if (section === "faq") ld.push({
 });
 if (section === "shop") ld.push({
   "@context": "https://schema.org", "@type": "Product",
-  name: COPY.shop.product_name, description: page.description, brand: { "@type": "Brand", name: "dumb.co" },
+  /* the product's own description (shop.exe's paragraph under the heading),
+     not the page's meta description, which is about the shop */
+  name: COPY.shop.product_name, description: strip(COPY.shop.hero_sub) || page.description, brand: { "@type": "Brand", name: "dumb.co" },
   image: A.shopPhotos.map((u) => new URL(u, Astro.site ?? "https://dumb.co").href),
   /* new and refurbished, from the shop's prices (src/content/shop.json); shipping is free */
   offers: [[COPY.shop.price, "NewCondition"], [COPY.shop.refurbished_price, "RefurbishedCondition"]]
@@ -185,8 +189,27 @@ if (section === "shop") ld.push({
   {COPY.site.share_image_alt && <meta name="twitter:image:alt" content={COPY.site.share_image_alt} />}
   <script type="application/ld+json" set:html={JSON.stringify(ld.length === 1 ? ld[0] : ld).replace(/</g, "\\u003c")} />
 
-  {/* not on the confirmation: its address carries the Stripe session ID */}
-  {!confirm && <Analytics />}
+  {/* The confirmation's address carries the Stripe session ID (?session_id=
+      cs_...). It's moved into this tab's sessionStorage and taken out of the
+      address HERE, before Analytics, so GA and GTM never see it (they read
+      the address once their scripts have loaded, which is after this).
+      Confirmation.astro reads it back. The page then sends a page_view and
+      the GA4 purchase event (Ecommerce.astro). */}
+  {confirm && (
+    <script is:inline>
+      (function () {
+        var p = new URLSearchParams(location.search), id = p.get("session_id");
+        if (!id) return;
+        window.dcConfirmationSession = id; // in case sessionStorage is off
+        try { sessionStorage.setItem("dc-confirmation-session", id); } catch (e) {}
+        p.delete("session_id");
+        var rest = p.toString();
+        try { history.replaceState(history.state, "", location.pathname + (rest ? "?" + rest : "") + location.hash); } catch (e) {}
+      })();
+    </script>
+  )}
+  <Analytics />
+  <Ecommerce />
 </head>
 <body>
   <div id="app">
@@ -223,7 +246,18 @@ if (section === "shop") ld.push({
           : <h1 class="home-h1" data-page-h="div" set:html={lines(home.headline)} />)}
         {home.body && <p>{home.body}</p>}
         <div id="home-cta" onclick="openSection('shop')">{home.button}</div>
-        {home.intro && <p class="home-intro">{home.intro}</p>}
+        {/* "more about dumb.co": an h2 and a few lines under the button, for
+            readers and Google (Electric Orange, Nov 30). The h2 only at /:
+            on the other addresses this sits behind the window, and that
+            page's own headings are the ones it should have. */}
+        {home.intro && (
+          <div class="home-intro">
+            {home.intro_heading && (section || confirm
+              ? <div class="home-h2">{home.intro_heading}</div>
+              : <h2 class="home-h2">{home.intro_heading}</h2>)}
+            <Fragment set:html={paras(home.intro)} />
+          </div>
+        )}
       </div>
     </div>
 

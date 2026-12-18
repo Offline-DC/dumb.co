@@ -1,0 +1,139 @@
+---
+/* GA4 ecommerce events (Electric Orange's "GA4 Ecommerce Data Layer
+   Implementation", Dec 11 2026), sent straight to GA4 with the gtag that
+   Analytics.astro loads -- gtag('event', name, params). No GTM in the path:
+   EO asked whether to relay them through a GTM tag or send them direct, and
+   we chose direct (Dec 18 2026), so GTM can come off the site.
+
+   Where gtag isn't set up (Do Not Track / Global Privacy Control, preview and
+   local builds) nothing is sent; in dev, window.dcEcommerce.log holds what
+   would have been sent, to inspect in the console.
+
+   Where each one fires. dumb.co sells one phone with no cart, and its
+   checkout pages (/checkout, /slide) load no analytics because they take
+   payment, so the doc's cart steps map onto the site like this:
+     view_item       shop.exe opens (/shop, or moving to it in place):
+                     site.js openSection, once per visit to the section
+     add_to_cart     a "buy" link to /checkout is pressed: the phone goes
+     begin_checkout  into the order as the buyer leaves for the checkout
+                     (buy-now, so both at once, add_to_cart first)
+     purchase        /thank-you, once offline-payments says the session is
+                     paid (Confirmation.astro), from the order it reads off
+                     Stripe -- never from the address or the browser.
+                     Once per session ID (localStorage), so a reload or a
+                     return visit doesn't count it again.
+   Not tracked: case add-ons and plan picks made ON the checkout page, and
+   entries to /checkout that don't come from a link on these pages (the /quiz
+   result button, gift-card QR codes, links in emails). Those orders still
+   send purchase.
+
+   Item IDs: the purchase only knows each line item's Stripe product name
+   (GET /checkout/session/status, unchanged), so its item_id is that name,
+   lowercased with spaces as dashes: "Dumbphone 2" -> dumbphone-2, the same
+   id view_item uses. Kept on the website on purpose, not in offline-payments:
+   GA naming isn't the payments service's business. If a product is renamed
+   in Stripe, its purchases get the new id from then on. Amounts are
+   dollars, USD.
+   purchase value is merchandise after discounts, without tax or shipping
+   (EO's revenue definition); tax and shipping go in their own fields. */
+import { COPY } from "./lib/content";
+
+const price = Number(String(COPY.shop.price ?? "").replace(/[^0-9.]/g, "")) || 0;
+const PHONE = { item_id: "dumbphone-2", item_name: "dumbphone 2", item_category: "phone", price };
+---
+<script is:inline define:vars={{ PHONE }}>
+  window.dcEcommerce = (function () {
+    var BRAND = "Dumb";
+    var log = [];
+    /* "Dumbphone 2 " -> "dumbphone-2" */
+    var slug = function (name) {
+      return String(name || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    };
+
+    /* true when sent to gtag; false where gtag isn't set up (see above) */
+    function send(event, params) {
+      log.push([event, params]);
+      if (typeof window.gtag !== "function") return false;
+      window.gtag("event", event, params);
+      return true;
+    }
+    function phoneItem() {
+      return Object.assign({ item_brand: BRAND }, PHONE, { quantity: 1 });
+    }
+    function phoneEcommerce() {
+      return { currency: "USD", value: PHONE.price, items: [phoneItem()] };
+    }
+    var cents = function (n) { return Math.round(Number(n) || 0) / 100; };
+
+    /* true once gtag.js itself has run (blocked, opted out or off dumb.co,
+       it never does, and an event_callback would never come) */
+    function gtagLoaded() {
+      var g = window.google_tag_manager;
+      return !!(g && g["G-6J99WZC0Y0"]);
+    }
+
+    function viewItem() {
+      send("view_item", phoneEcommerce());
+    }
+
+    /* add_to_cart + begin_checkout; done() runs once gtag has sent them, or
+       after 1s if it hasn't (blocked, slow), so leaving is never held up */
+    function beginCheckout(done) {
+      var called = false;
+      var finish = function () { if (!called) { called = true; if (done) done(); } };
+      send("add_to_cart", phoneEcommerce());
+      var params = phoneEcommerce();
+      params.event_callback = finish;
+      params.event_timeout = 1000;
+      if (!send("begin_checkout", params)) return finish();
+      setTimeout(finish, 1000);
+    }
+
+    /* s: GET /checkout[/slide]/session/status's answer, already known paid */
+    function purchase(sessionId, s) {
+      var key = "ga4_purchase_" + sessionId;
+      try { if (localStorage.getItem(key)) return; } catch (e) {}
+      var items = (s.items || []).map(function (li) {
+        var q = Number(li.quantity) || 1;
+        return {
+          item_id: slug(li.name) || "unknown",
+          item_name: String(li.name || "").trim().toLowerCase(),
+          item_brand: BRAND,
+          price: cents((Number(li.amount) || 0) / q),
+          quantity: q,
+        };
+      });
+      var sent = send("purchase", {
+        transaction_id: sessionId,
+        currency: String(s.currency || "usd").toUpperCase(),
+        value: cents((s.amount_subtotal || 0) - (s.amount_discount || 0)),
+        tax: cents(s.amount_tax),
+        shipping: cents(s.amount_shipping),
+        items: items,
+      });
+      if (sent) try { localStorage.setItem(key, "1"); } catch (e) {}
+    }
+
+    /* Buy links: any link to /checkout on dumb.co (or this site, in dev). A
+       link that opens a new tab (the shop's buy buttons do) leaves this page
+       running, so the hit goes out on its own; one that replaces this page
+       waits for gtag first (at most 1s), as EO's doc has it. */
+    document.addEventListener("click", function (e) {
+      var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+      if (!a || e.defaultPrevented || e.button !== 0) return;
+      var u;
+      try { u = new URL(a.href, location.href); } catch (err) { return; }
+      var ours = u.origin === location.origin || /(^|\.)dumb\.co$/.test(u.hostname);
+      if (!ours || !/\/checkout$/.test(u.pathname) || u.searchParams.has("session_id")) return;
+      var newTab = a.target === "_blank" || e.metaKey || e.ctrlKey || e.shiftKey;
+      if (newTab || !gtagLoaded()) return beginCheckout();
+      e.preventDefault();
+      beginCheckout(function () {
+        if (a.target === "_top" && window.top) window.top.location.href = a.href;
+        else location.href = a.href;
+      });
+    });
+
+    return { viewItem: viewItem, beginCheckout: beginCheckout, purchase: purchase, log: log };
+  })();
+</script>
