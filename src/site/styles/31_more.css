@@ -1,0 +1,58 @@
+  /* ==========================================================================
+     Electric Orange's on-page copy (approved Dec 11, 2026): each page's
+     second heading (an h2, .more-h) and the few paragraphs around it, plus
+     the lines under the headings that are new. Quieter than the page's own
+     heading: same face, smaller, not tilted.
+     ========================================================================== */
+  #wm-section .more-h{
+    font-family:var(--headline); font-size:28px; line-height:1.05;
+    margin:26px 0 10px; transform:none; display:block;
+  }
+  #wm-section .more-h + p, #wm-section .more-h + h3{margin-top:0;}
+  #wm-section .contact-more h3, #wm-section .shop-more h3{
+    font-family:var(--body); font-weight:700; font-size:15px; margin:18px 0 4px;
+  }
+
+  /* home: under the button */
+  #home-copy .home-intro{font-size:14px; margin:28px 0 0; opacity:1;}
+  #home-copy .home-h2{
+    font-family:var(--body); font-weight:700; font-size:15px; line-height:1.3;
+    margin:0 0 6px; opacity:.85;
+  }
+  #home-copy .home-intro p{font-size:14px; line-height:1.55; margin:0 0 10px; max-width:none; opacity:.7;}
+  #home-copy .home-intro a{color:inherit;}
+
+  /* about.exe: inside the letter */
+  #about-pink .more-h{margin-top:22px;}
+
+  /* community.exe: around the drawers */
+  .gi-in > .more-h{flex:0 0 auto;}
+  .gi-more{font-family:var(--body); font-size:15px; line-height:1.55; margin:0 0 18px; max-width:640px; position:relative;}
+  .gi-drops + .gi-more{margin:18px 0 22px;}
+
+  /* contact.exe */
+  .contact-sub{font-family:var(--body); font-size:15px; line-height:1.55; margin:-10px 0 20px; max-width:620px;}
+  .contact-more{flex:0 0 auto; padding-top:6px;}
+  .contact-more p{font-family:var(--body); font-size:15px; line-height:1.55; margin:0; max-width:620px;}
+
+  /* faq.exe: the heading over the tabs; the line after the questions */
+  #wm-section .faq-more-h{margin-top:4px;}
+  .faq-outro{font-family:var(--body); font-size:15px; margin:22px 0 0;}
+
+  /* press.exe: under the articles, on the same off-white */
+  #press-mirror .pm-sub{max-width:560px; margin-left:auto; margin-right:auto; line-height:1.55;}
+  #press-mirror .pm-more{max-width:640px; margin:34px auto 0;}
+  #press-mirror .pm-more p{font-family:var(--body); font-size:15px; line-height:1.55; margin:0 0 12px;}
+
+  /* shop.exe: the paragraph beside the photo; the copy under the reviews */
+  .sh-hero .hero-sub{font-family:var(--body); font-weight:500; font-size:16px; line-height:1.45; margin:0 0 22px; max-width:420px;}
+  .shop-more{margin:0 0 30px;}
+  .shop-more p{font-family:var(--body); font-size:15px; line-height:1.55; margin:0 0 12px; max-width:680px;}
+
+  @media (max-width: 760px){
+    /* contact.exe's heading is inset 16px on a phone (29_responsive.css);
+       the new lines around the card line up with it */
+    .contact-sub, .contact-more{padding-left:16px; padding-right:4px;}
+    #wm-section .contact-ground .more-h{padding-left:0;}
+    #wm-section .more-h{font-size:24px;}
+  }

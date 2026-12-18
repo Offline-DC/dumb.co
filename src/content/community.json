@@ -1,20 +1,22 @@
 {
-  "heading": "Community",
-  "lede": "everything is better with neighbors and friends. here are ways to dumb down with ur crew.   \n\n ",
+  "heading": "Digital minimalism, together",
+  "lede": "find a Month Offline group near you and try the 30-day challenge with your neighbors. if you have an idea for your campus or block, bring it to project xtraordinary.",
+  "more_heading": "From the Luddite movement to digital minimalism",
+  "more_intro": "curious about the neo-Luddite movement or looking for a break from your smartphone? start with a small experiment alongside your neighbors.",
   "programs": [
     {
       "name": "Month Offline",
       "sub": "a 30-day challenge ",
-      "body": "we dare you to go a month without your smartphone. Month Offline is the original group challenge that bonds neighbors through meetups, stories, challenges and the beauty of the world we are too distracted to see. less is MO!",
-      "link_label": "start or join Month Offline↗",
+      "body": "spend 30 days without your smartphone and meet weekly with a local group. see [how the challenge got started in Washington, DC](/about), or browse [photos from our New York gathering](/memories) to get a feel for it.",
+      "link_label": "start or join a Month Offline group ↗",
       "link_url": "https://offline.community",
       "hidden": false
     },
     {
       "name": "project xtraordinary",
       "sub": "for dumb doers!! ",
-      "body": "flip off to a dumbphone, and we will send some **$** ur way to break the shell on campus or in your community!",
-      "link_label": "get the deetz (quack!) ↗",
+      "body": "switch to a dumbphone and try something in your own community. project xtraordinary offers funding to help you get a local project going.",
+      "link_label": "explore project xtraordinary ↗",
       "link_url": "https://luma.com/user/dumbco",
       "hidden": false
     },
@@ -27,6 +29,7 @@
       "hidden": true
     }
   ],
-  "footer_text": "hav a dumb idea? —",
+  "more_outro": "if you’re looking for a flip phone for the experiment, take a look at [the dumbphone 2](/shop).",
+  "footer_text": "have an idea for your neighborhood? email",
   "footer_email": "organize@dumb.co"
 }

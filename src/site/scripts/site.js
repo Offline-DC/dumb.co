@@ -165,6 +165,13 @@ const SITE = JSON.parse(document.getElementById('site-data').textContent);
         const raw = u.replace(/&amp;/g, '&');
         if(/^(mailto|tel):/i.test(raw)) return `<a href="${u}">${t}</a>`;
         if(/^https?:\/\//i.test(raw)) return `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+        /* a section of this site, as in lib/html.ts: opens in place */
+        const own = raw.match(/^\/([a-z0-9-]*)\/?(#[\w-]+)?$/i);
+        if(own){
+          const slug = own[1].toLowerCase(), hash = own[2] || '';
+          const key = Object.keys(ROUTES).find(k => ROUTES[k] === slug);
+          return `<a href="${key ? hrefFor(key) : BASE + slug}${hash}"${key ? ` data-go="${key}"` : ''}>${t}</a>`;
+        }
         return t;
       })
       .replace(/\n/g, '<br/>');
@@ -1098,12 +1105,21 @@ function plansDrawer(){}
     });
   }
   wireNavLinks();
+  /* links in the copy to another section ([words](/faq) in the CMS, written
+     as <a data-go="faq"> by lib/html.ts) open it the same way; a #question
+     on a /faq link opens that question */
   document.addEventListener('click', (e) => {
-    const a = e.target.closest && e.target.closest('a.navitem[data-slug]');
+    const a = e.target.closest && e.target.closest('a.navitem[data-slug], a[data-go]');
     if(!a) return;
     if(e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const key = a.dataset.key || a.dataset.go;
+    if(!ROUTES[key]) return;
     e.preventDefault();
-    openSection(a.dataset.key);
+    openSection(key);
+    if(a.hash && !USE_HASH){
+      try{ history.replaceState(history.state, '', location.pathname + location.search + a.hash); }catch(err){}
+      if(key === 'faq' && typeof faqOpenFromHash === 'function') faqOpenFromHash();
+    }
   });
 
   legacyHash();

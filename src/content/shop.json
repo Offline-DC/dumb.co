@@ -1,10 +1,8 @@
 {
   "product_name": "dumbphone 2",
-  "hero_lines": [
-    "everything",
-    "u need 2",
-    "go out"
-  ],
+  "heading": "shop dumb smartphone essentials",
+  "hero_sub": "the dumbphone 2 is a $20 flip phone with dumbOS, maps and rideshare. plans start at $15.99/mo + tax with a 4-month minimum. choose your plan at checkout.",
+  "hero_lines": [],
   "buy_button": "buy dumbphone 2",
   "checkout_url": "https://dumb.co/checkout",
   "price": "$20",
@@ -93,6 +91,8 @@
   "plans_note": "select ur phone plan at checkout. each plan has a 4 month minimum that begins when u activate and auto-renews monthly until cancelled.",
   "quiz_button": "take the quiz",
   "reviews_heading": "what dumb ppl say",
+  "more_heading": "what to check before you buy a dumb phone",
+  "more": "The dumbphone 2 keeps familiar tools like maps and rideshare on a flip phone with a physical keypad. Every plan includes unlimited U.S. calls and texts plus 1 GB of data per month.\n\nBefore you buy a dumb phone, think about what you want to do with your current number. Choose a new number if you’re keeping your smartphone active, or transfer your current number if you’re switching over. The [dumbphone 2 FAQ](/faq) covers setup, syncing and everyday use. If you have a question before ordering, get in touch with [dumb.co support](/contact).",
   "end_heading": "your life is waiting for you.",
   "end_line": "dumbphone 2 · $20 phone, plans from $15.99/mo + tax"
 }

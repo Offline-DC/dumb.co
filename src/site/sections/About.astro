@@ -12,6 +12,8 @@ const H = Astro.props.h1 ? "h1" : "h2";
     <div class="txt">
       <H class="sec-h" data-page-h="h2" set:html={lines(c.heading)} />
       <Fragment set:html={paras(c.body)} />
+      {c.more_heading && <h2 class="more-h">{c.more_heading}</h2>}
+      <Fragment set:html={paras(c.more)} />
       {c.sign_off && <p set:html={lines(c.sign_off)} />}
       <div id="about-signatures">
         {A.signatures.map((s) => <img src={s.src} srcset={s.srcset} sizes="120px" alt={s.name} />)}

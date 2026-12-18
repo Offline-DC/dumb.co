@@ -42,6 +42,18 @@ content:
       - name: contact_email
         label: Press contact (under the heading)
         type: string
+      - name: sub
+        label: Line under the heading
+        description: Optional. Replaces the bare press email under the heading; an email address in it becomes a link. [link text](/faq) links a page of this site.
+        type: text
+      - name: more_heading
+        label: Heading under the articles
+        description: Shown as an h2 (a heading Google reads).
+        type: string
+      - name: more
+        label: Text under the articles
+        description: "Blank line = new paragraph. **bold**, [link text](https://...), [link text](/faq) for a page of this site."
+        type: text
       - name: items
         label: Articles
         type: object
@@ -94,6 +106,13 @@ content:
       - name: heading
         label: Heading
         type: string
+      - name: sub
+        label: Line under the heading
+        type: text
+      - name: more_heading
+        label: Heading above the events
+        description: Shown as an h2 (a heading Google reads).
+        type: string
       - name: events
         label: Events
         type: object
@@ -115,7 +134,7 @@ content:
             type: string
           - name: blurb
             label: Blurb
-            description: Optional. Only write what someone who was there would say.
+            description: Optional. Only write what someone who was there would say. [link text](/community) links a page of this site.
             type: text
           - name: video
             label: Vimeo link
@@ -161,6 +180,10 @@ content:
         type: string
       - name: sub
         label: Line under the heading
+        type: text
+      - name: more_heading
+        label: Heading above the tabs
+        description: Shown as an h2 (a heading Google reads).
         type: string
       - name: general_tab
         label: First tab
@@ -226,6 +249,10 @@ content:
             label: Vimeo link
             type: string
             required: true
+      - name: more_outro
+        label: Line under the questions
+        description: "Blank line = new paragraph. **bold**, [link text](https://...), [link text](/faq) for a page of this site."
+        type: text
 
   # -------------------------------------------------------------- Site copy
   - name: copy
@@ -250,8 +277,12 @@ content:
             type: string
           - name: intro
             label: More about dumb.co (under the button)
-            description: Optional. A few sentences on what the dumbphone 2 is and does. Shown small under the button, and gives Google words to read on the home page. Left blank, nothing is shown.
+            description: Optional. A few sentences on what the dumbphone 2 is and does. Shown small under the button, and gives Google words to read on the home page. Left blank, nothing is shown. Blank line = new paragraph. **bold**, [link text](https://...), [link text](/faq) for a page of this site.
             type: text
+          - name: intro_heading
+            label: Heading for "more about dumb.co"
+            description: Optional. Shown above it as an h2 (a heading Google reads) at dumb.co/.
+            type: string
 
       - name: about
         label: about.exe
@@ -266,6 +297,14 @@ content:
           - name: body
             label: Letter
             description: Blank line = new paragraph.
+            type: text
+          - name: more_heading
+            label: Second heading
+            description: Shown as an h2 (a heading Google reads).
+            type: string
+          - name: more
+            label: Text under the second heading
+            description: "Blank line = new paragraph. **bold**, [link text](https://...), [link text](/faq) for a page of this site. Shown above the sign-off."
             type: text
           - name: sign_off
             label: Sign-off
@@ -282,8 +321,16 @@ content:
           - name: product_name
             label: Product name
             type: string
+          - name: heading
+            label: Heading beside the photo
+            description: The page's h1. Left blank, the product name is used.
+            type: string
+          - name: hero_sub
+            label: Paragraph under the heading
+            type: text
           - name: hero_lines
-            label: Lines beside the photo
+            label: Big lines beside the photo
+            description: Optional, under the heading.
             type: string
             list: true
           - name: buy_button
@@ -357,6 +404,14 @@ content:
           - name: reviews_heading
             label: Reviews heading
             type: string
+          - name: more_heading
+            label: Heading under the reviews
+            description: Shown as an h2 (a heading Google reads).
+            type: string
+          - name: more
+            label: Text under the reviews
+            description: "Blank line = new paragraph. **bold**, [link text](https://...), [link text](/faq) for a page of this site."
+            type: text
           - name: end_heading
             label: Closing box heading
             type: string
@@ -376,6 +431,14 @@ content:
           - name: lede
             label: Line under the heading
             type: text
+          - name: more_heading
+            label: Second heading (above the drawers)
+            description: Shown as an h2 (a heading Google reads).
+            type: string
+          - name: more_intro
+            label: Text under the second heading
+            description: "Blank line = new paragraph. **bold**, [link text](https://...), [link text](/faq) for a page of this site."
+            type: text
           - name: programs
             label: Drawers
             type: object
@@ -393,7 +456,7 @@ content:
                 type: string
               - name: body
                 label: Text
-                description: "**bold** works."
+                description: "**bold** works, and [link text](/memories) links a page of this site."
                 type: text
               - name: link_label
                 label: Button
@@ -406,6 +469,10 @@ content:
                 label: Hide this drawer
                 type: boolean
                 default: false
+          - name: more_outro
+            label: Text under the drawers
+            description: "Blank line = new paragraph. **bold**, [link text](https://...), [link text](/faq) for a page of this site."
+            type: text
           - name: footer_text
             label: Bottom line
             type: string
@@ -527,6 +594,10 @@ content:
       - name: contact_heading
         label: contact.exe heading
         type: string
+      - name: contact_sub
+        label: contact.exe line under the heading
+        description: Email addresses and phone numbers become links.
+        type: text
       - name: support_heading
         label: Support card heading
         type: string
@@ -544,6 +615,14 @@ content:
           - name: hours
             label: Hours
             type: string
+      - name: contact_more_heading
+        label: contact.exe heading under the support card
+        description: Shown as an h2 (a heading Google reads).
+        type: string
+      - name: contact_more
+        label: contact.exe text under the support card
+        description: "Blank line = new paragraph. **bold**, [link text](https://...), [link text](/faq) for a page of this site. A paragraph starting with ### is a small heading (its first line)."
+        type: text
       - name: social_line
         label: Line under the social icons
         type: string

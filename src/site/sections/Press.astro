@@ -2,13 +2,18 @@
 /* press.exe -- src/content/press.json; thumbnails cropped to 220px squares */
 import { COPY } from "../lib/content";
 import { PRESS as items } from "../lib/data";
+import { paras, rich } from "../lib/html";
 const c = COPY.press;
 /* the page's h1 only in the window (Site.astro); h2 in the <template>s */
 const H = Astro.props.h1 ? "h1" : "h2";
 ---
 <div id="press-mirror">
   <H class="pm-title" data-page-h="h2">{c.heading}</H>
-  {c.contact_email && <div class="pm-sub"><a href={`mailto:${c.contact_email}`}>{c.contact_email}</a></div>}
+  {/* the line under the heading (it names the press contact); without
+      one, just the press contact's address */}
+  {c.sub
+    ? <div class="pm-sub" set:html={rich(c.sub)} />
+    : c.contact_email && <div class="pm-sub"><a href={`mailto:${c.contact_email}`}>{c.contact_email}</a></div>}
   <div class="pm-list">
     {items.map((p) => (
       <a class="pm-row" href={p.href} target="_blank" rel="noopener">
@@ -23,4 +28,10 @@ const H = Astro.props.h1 ? "h1" : "h2";
       </a>
     ))}
   </div>
+  {(c.more_heading || c.more) && (
+    <div class="pm-more">
+      {c.more_heading && <h2 class="more-h">{c.more_heading}</h2>}
+      <Fragment set:html={paras(c.more)} />
+    </div>
+  )}
 </div>
