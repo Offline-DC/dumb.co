@@ -27,13 +27,14 @@ type Obj = Record<string, unknown>;
 
 const DEFAULTS: Record<string, string> = {
   "shop.checkout_url": "https://buy.stripe.com/7sY9AM7pK6706DxgJ28N21d",
-  "shop.buy_button": "buy dumbphone 2",
+  "shop.buy_button": "buy new",
+  "shop.buy_refurbished_button": "buy refurbished",
   "shop.product_name": "dumbphone 2",
   "settings.support_email": "support@dumb.co",
   "settings.site_description":
-    "Buy the \"world's best dumb phone\" for only $20. The dumbphone 2 syncs w/ ur smartphone --contacts, messages, Rideshare, Maps.",
+    "Buy the \"world's best dumb phone\" for only $45 ($30 refurbished), with free shipping. The dumbphone 2 syncs w/ ur smartphone --contacts, messages, Rideshare, Maps.",
   "settings.org_description":
-    "dumb.co makes the dumbphone 2, a $20 companion phone that syncs with your smartphone for texts, calls, maps and rideshare, without the doomscroll. Founded in Washington, DC in 2025, out of Month Offline, a 30-day smartphone-free challenge.",
+    "dumb.co makes the dumbphone 2, a $45 companion phone that syncs with your smartphone for texts, calls, maps and rideshare, without the doomscroll. Founded in Washington, DC in 2025, out of Month Offline, a 30-day smartphone-free challenge.",
   "settings.share_title": "dumb.co - Dumbphone 2",
   "press.heading": "Press",
   "memories.heading": "Memories",
@@ -129,7 +130,7 @@ export const COPY = {
   about: pick(about, "about", ["heading", "body", "more_heading", "more", "sign_off"]),
   shop: {
     ...pick(shop, "shop", [
-      "product_name", "heading", "hero_sub", "buy_button", "price", "plan_line", "quiz_link",
+      "product_name", "heading", "hero_sub", "buy_button", "buy_refurbished_button", "price", "refurbished_price", "plan_line",
       "included_title", "essentials_title",
       "specs_title", "specs_intro", "plans_title", "plans_sub", "plans_note",
       "quiz_button", "reviews_heading", "more_heading", "more", "end_heading", "end_line",

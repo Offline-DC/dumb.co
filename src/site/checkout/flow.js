@@ -15,8 +15,13 @@
  *   stepName(n), nextLabel(n)   a step's name / the continue button's words
  *   checkPhone(), checkStep2()  leaving step 1 / step 2 (null: the plan check as usual)
  *   noPlan()          no plan on this path: none asked for, shown or sent
- *   phoneName(li), phoneLines(), phoneImage("small"|"large"|"thumb"), summaryNoPlan()
+ *   sessionBody()     extra fields for the POST that makes the session
+ *   phoneName(li), phoneLines(li), phoneImage("small"|"large"|"thumb"), summaryNoPlan()
+ *   demoView(s)       dev server only: the session as the page wants it shown (a stand-in)
+ *   phoneWas(li)      { amount, text }: a higher price to strike through next to the phone's
+ *                     (/checkout: a refurbished phone shows the new one's price)
  *   shipNote()        the line under "shipping" saying when it ships (default SHIP_NOTE)
+ *   onPrices(p)       Stripe's prices arrived (GET /checkout/prices; also F.prices)
  *   beforeGo(n), onStep(n), ready()
  *   addressFailed(ship, msgEl) → "retry" | "stop" | undefined
  *   payCheck(bad), beforePay(), detailsBody(body), detailsFailed(err, ur),
@@ -36,6 +41,7 @@ function createCheckoutFlow(CFG, page) {
     cases: "/checkout/session/cases",
     promo: "/checkout/session/promo",
     planTax: "/checkout/session/plan-tax",
+    prices: "/checkout/prices",
     ...(CFG.paths || {}),
   };
   let hk = {}; // the page's hooks (set once the flow starts)
@@ -317,6 +323,7 @@ function createCheckoutFlow(CFG, page) {
         get busy() { return busy; }, set busy(v) { busy = v; },
         get step() { return phStepNow; }, get phMax() { return phMax; }, set phMax(v) { phMax = v; },
         get checking() { return phChecking; },
+        get prices() { return prices; }, // Stripe's prices, once GET /checkout/prices answers (null until then)
         get shipped() { return shipLocked; }, // the address on the session, once the form is swapped for its summary
         mountSession: (secret) => mountSession(secret), loadSession: () => loadSession(), dropSession: () => dropSession(),
         look: (n) => phStripeLook(n),
@@ -327,11 +334,40 @@ function createCheckoutFlow(CFG, page) {
         el: (...a) => el(...a), img: (...a) => img(...a), tidy: (v) => tidy(v), stateName: (c) => stateName(c),
       };
       hk = (typeof page === "function" ? page(F) : page) || {};
+
+      // Prices the session doesn't hold yet -- the plans (billed later), a
+      // case before it's added, the new phone's price struck through beside a
+      // refurbished one -- come from Stripe through offline-payments:
+      //   GET /checkout/prices → { currency: "usd",
+      //     phone: { new: 4500, refurbished: 3000 },
+      //     plans: { dumb: 2599, dumber: 2099, dumbest: 1599 }, case: 1000 }  (cents)
+      // Everything in the session (phone, cases added, shipping, tax, totals)
+      // is Stripe's already. Until this answers, or if it can't, the page's
+      // own copies stand in (PLANS, the case label, CFG.NEW_PHONE_PRICE), so
+      // checkout never shows a blank price.
+      let prices = null;
+      const okCents = (n) => Number.isInteger(n) && n >= 0;
+      const priceText = (c, fmt) => {
+        const t = `$${(c / 100).toFixed(2)}`;
+        return fmt === "mo" ? `${t}/mo` : fmt === "full" ? t : t.replace(/\.00$/, "");
+      };
+      if (PATHS.prices) api(PATHS.prices).then((p) => {
+        if (!p || typeof p !== "object" || (p.currency && String(p.currency).toLowerCase() !== "usd")) return;
+        prices = p;
+        PLANS.forEach((x) => { const c = p.plans && p.plans[x.tier]; if (okCents(c)) x.price = priceText(c, "mo"); });
+        document.querySelectorAll("[data-plan-price]").forEach((e) => {
+          const c = p.plans && p.plans[e.dataset.planPrice];
+          if (okCents(c)) e.textContent = priceText(c, e.dataset.fmt);
+        });
+        if (okCents(p.case)) document.querySelectorAll("[data-case-price]").forEach((e) => { e.textContent = priceText(p.case, e.dataset.fmt); });
+        if (hk.onPrices) hk.onPrices(p);
+        redraw();
+      }).catch((e) => console.warn("[checkout] couldn't load Stripe's prices; showing the page's own", e && e.message));
       // a page can have no plan on some path (/slide's "Yes"): then none is asked for, shown or sent
       const planOff = () => !!(hk.noPlan && hk.noPlan());
       const planInput = () => (planOff() ? null : form.querySelector("input[name=plan]:checked"));
       // The session: made now (/checkout), or by the page later (hk.deferSession: /slide, on leaving step 1).
-      const clientSecret = hk.deferSession ? null : api(PATHS.session, { method: "POST", body: JSON.stringify({ shipping: "server", ...(FOR_KEY ? { for: FOR_KEY } : {}) }) }).then((d) => {
+      const clientSecret = hk.deferSession ? null : api(PATHS.session, { method: "POST", body: JSON.stringify({ ...(hk.sessionBody ? hk.sessionBody() : {}), shipping: "server", ...(FOR_KEY ? { for: FOR_KEY } : {}) }) }).then((d) => {
         sessionId = String(d.clientSecret).split("_secret_")[0];
         return d.clientSecret;
       });
@@ -1177,8 +1213,25 @@ function createCheckoutFlow(CFG, page) {
       }
 
       // extra space under step 2, only while it scrolls its first plan to the top
-      const phRoom = (px) => { $(".body").style.paddingBottom = px ? `${128 + px}px` : ""; };
-      form.addEventListener("change", (e) => { if (e.target.name === "plan") phRoom(0); });
+      let phRoomPx = 0, phRoomDone = null;
+      const phRoom = (px) => {
+        if (phRoomDone) { window.removeEventListener("scrollend", phRoomDone); phRoomDone = null; }
+        phRoomPx = px;
+        $(".body").style.paddingBottom = px ? `${128 + px}px` : "";
+      };
+      // a plan is picked: glide back to where the page can stay without the
+      // lent room (the same smooth scroll that brought it down), then take the
+      // room back; dropping it at once made the browser snap the page up
+      form.addEventListener("change", (e) => {
+        if (e.target.name !== "plan" || !phRoomPx) return;
+        const top = Math.max(0, document.documentElement.scrollHeight - phRoomPx - window.innerHeight);
+        if (window.scrollY <= top || matchMedia("(prefers-reduced-motion: reduce)").matches) return phRoom(0);
+        const done = () => { if (phRoomDone === done) phRoom(0); };
+        phRoomDone = done;
+        window.addEventListener("scrollend", done, { once: true });
+        setTimeout(done, 1500); // no scrollend (older Safari), or the scroll was cut short
+        window.scrollTo({ top, behavior: "smooth" });
+      });
 
       // the summaries, from the session (or the page's stand-in before there is one)
       const redraw = () => { const s = session || (hk.placeholderSession && hk.placeholderSession()); if (s) phRender(s); };
@@ -1411,11 +1464,27 @@ function createCheckoutFlow(CFG, page) {
 
       // ---- compare plans: an accordion on phones
       const phCompare = $("[data-ph-compare]");
-      phCompare.addEventListener("click", () => {
-        const open = phCompare.getAttribute("aria-expanded") !== "true";
+      let phCompareClosing = null;
+      const phCompareSet = (open) => {
         phCompare.setAttribute("aria-expanded", open ? "true" : "false");
         $("[data-ph-compare-body]").classList.toggle("open", open);
-        if (open) phCompareToTop();
+      };
+      phCompare.addEventListener("click", () => {
+        const open = phCompare.getAttribute("aria-expanded") !== "true";
+        if (phCompareClosing) { window.removeEventListener("scrollend", phCompareClosing); phCompareClosing = null; }
+        if (open) { phCompareSet(true); return phCompareToTop(); }
+        // Closing near the bottom of the page: the table's height goes, and the
+        // browser would snap the page up to the new bottom. Glide there first
+        // (the same smooth scroll as the plan nudge), then fold the table.
+        const body = $("[data-ph-compare-body]");
+        const gone = body.getBoundingClientRect().height + (parseFloat(getComputedStyle(body).marginTop) || 0);
+        const top = Math.max(0, document.documentElement.scrollHeight - gone - window.innerHeight);
+        if (window.scrollY <= top + 1 || phCompareBehavior() === "auto") return phCompareSet(false);
+        const done = () => { if (phCompareClosing !== done) return; phCompareClosing = null; phCompareSet(false); };
+        phCompareClosing = done;
+        window.addEventListener("scrollend", done, { once: true });
+        setTimeout(done, 1500); // no scrollend (older Safari), or the scroll was cut short
+        window.scrollTo({ top, behavior: "smooth" });
       });
       // Opening it brings the toggle up to just under the sticky logo bar, so
       // the table below it is in view. The page grows as the drawer opens, so
@@ -1514,9 +1583,14 @@ function createCheckoutFlow(CFG, page) {
       const priceOf = (li) => {
         const box = el("span", "ph-price");
         const sub = minor(li.subtotal), tot = minor(li.total);
-        if (sub != null && tot != null && tot < sub) {
-          box.append(tot === 0 ? "free" : tidy(money(li.total)), el("s", null, tidy(money(li.subtotal))));
-          box.setAttribute("aria-label", `${tot === 0 ? "free" : tidy(money(li.total))}, was ${tidy(money(li.subtotal))}`);
+        // the struck price: the page's own (hk.phoneWas, 2014:6653: a refurbished
+        // phone next to the new one's price) when higher, else the pre-code price
+        const w = !isCaseName(li.name) && hk.phoneWas ? hk.phoneWas(li) : null;
+        const wasText = w && sub != null && w.amount > sub ? w.text : sub != null && tot != null && tot < sub ? tidy(money(li.subtotal)) : null;
+        if (wasText && tot != null) {
+          const now = tot === 0 ? "free" : tidy(money(li.total));
+          box.append(now, el("s", null, wasText));
+          box.setAttribute("aria-label", `${now}, was ${wasText}`);
         } else box.append(tidy(money(li.subtotal) || money(li.total)));
         return box;
       };
@@ -1669,6 +1743,7 @@ function createCheckoutFlow(CFG, page) {
       function phRender(s) {
         if (!phOn()) return;
         if (DEMO_FREE && phDemo) s = phDemoView(s);
+        if (DEMO_FREE && hk.demoView) s = hk.demoView(s); // dev only: the page's stand-in session (/checkout?demo=refurbished)
         const t = s.total || {};
         const items = s.lineItems || [];
         const opt = s.shipping && s.shipping.shippingOption;
@@ -1691,7 +1766,7 @@ function createCheckoutFlow(CFG, page) {
           const txt = el("div", "ph-item-text");
           const head = el("div", "ph-row");
           head.append(el("span", "ph-strong", hk.phoneName ? hk.phoneName(phoneLi) : partnerName(phoneLi.name).toLowerCase()), priceOf(phoneLi));
-          txt.append(head, ...(hk.phoneLines ? hk.phoneLines() : [el("p", "ph-weak", "dumbOS + SIM card")]));
+          txt.append(head, ...(hk.phoneLines ? hk.phoneLines(phoneLi) : [el("p", "ph-weak", "dumbOS + SIM card")]));
           it.append(hk.phoneImage ? hk.phoneImage(wide ? "large" : "small") : wide ? img(phImg.phoneLg, 104, 130) : img(phImg.phone, 64, 80), txt);
           pc.append(it);
         }

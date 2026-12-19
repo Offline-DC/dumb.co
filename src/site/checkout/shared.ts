@@ -23,7 +23,8 @@ export const phIcon = { logo: phLogo, plus16: phPlus16, plus24: phPlus24, minus2
 export { phCheckboxCheck };
 export const PH_STEPS = ["phone", "plan", "info", "pay"];
 
-/* Plan cards: copy from the mockup. */
+/* Plan cards: copy from the mockup. The prices are stand-ins: checkout swaps in
+   Stripe's from GET /checkout/prices once it answers (src/site/checkout/flow.js). */
 export const PLANS = [
   { tier: "dumb", price: "$25.99/mo", line: "for the music streaming lovers" },
   { tier: "dumber", price: "$20.99/mo", line: "most popular plan" },

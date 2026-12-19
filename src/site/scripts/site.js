@@ -359,6 +359,67 @@ const SITE = JSON.parse(document.getElementById('site-data').textContent);
     dots.forEach((d, j) => d.classList.toggle('on', j === i));
   }
 
+  /* ...and, on phones only (the site's 760px, as isPhoneWidth), by swiping
+     it: finger or mouse, the photo follows sideways; let go
+     past SHOP_SWIPE px (or with a quick flick) and it slides out and the next
+     one slides in from the other side, else it springs back. Up and down
+     still scroll the page (touch-action:pan-y in 02_shop.css). Delegated, as
+     the section is copied in from its <template> each time it opens. */
+  const SHOP_SWIPE = 40;
+  let shopDrag = null; // { id, x, y, t, dx, on }
+  const shopDragImg = (e) => e.target && e.target.id === 'sh-main-img' ? e.target : null;
+  const shopShift = (img, dx) => img.style.setProperty('--drag', dx + 'px');
+  document.addEventListener('pointerdown', (e) => {
+    const img = shopDragImg(e);
+    if(!img || (e.pointerType === 'mouse' && e.button !== 0) || SHOP_PHOTOS.length < 2) return;
+    if(!window.matchMedia('(max-width: 760px)').matches) return; // wider screens: the arrows only
+    shopDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, on: false };
+    img.getAnimations().forEach((a) => a.cancel());
+  });
+  document.addEventListener('pointermove', (e) => {
+    if(!shopDrag || e.pointerId !== shopDrag.id) return;
+    const img = document.getElementById('sh-main-img');
+    if(!img) { shopDrag = null; return; }
+    const dx = e.clientX - shopDrag.x, dy = e.clientY - shopDrag.y;
+    if(!shopDrag.on){
+      if(Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      if(Math.abs(dy) > Math.abs(dx)) { shopDrag = null; return; } // a scroll, not a swipe
+      shopDrag.on = true;
+      img.classList.add('dragging');
+      try { img.setPointerCapture(e.pointerId); } catch {}
+    }
+    shopDrag.dx = dx;
+    shopShift(img, dx);
+  });
+  function shopDragEnd(e){
+    if(!shopDrag || e.pointerId !== shopDrag.id) return;
+    const d = shopDrag; shopDrag = null;
+    const img = document.getElementById('sh-main-img');
+    if(!img || !d.on) return;
+    img.classList.remove('dragging');
+    const fast = Math.abs(d.dx) / Math.max(1, performance.now() - d.t) > 0.5; // a flick
+    const go = e.type !== 'pointercancel' && (Math.abs(d.dx) > SHOP_SWIPE || (fast && Math.abs(d.dx) > 12));
+    const ease = 'cubic-bezier(.2,.7,.2,1)';
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(!go || reduce){
+      if(go) shopPhotoStep(d.dx < 0 ? 1 : -1);
+      if(!reduce) img.animate([{ '--drag': d.dx + 'px' }, { '--drag': '0px' }], { duration: 220, easing: ease });
+      shopShift(img, 0);
+      return;
+    }
+    // the photo changes now; the slide is only for show (nothing waits on an
+    // animation, which a hidden tab never finishes)
+    const w = img.getBoundingClientRect().width;
+    const from = (d.dx < 0 ? w : -w) * 0.6; // the next one comes in from the side the finger left
+    shopPhotoStep(d.dx < 0 ? 1 : -1);
+    shopShift(img, 0);
+    img.animate([{ '--drag': from + 'px', opacity: 0 }, { '--drag': '0px', opacity: 1 }], { duration: 260, easing: ease });
+  }
+  document.addEventListener('pointerup', shopDragEnd);
+  document.addEventListener('pointercancel', shopDragEnd);
+  // no ghost-image drag or text selection while swiping with a mouse
+  document.addEventListener('dragstart', (e) => { if(shopDragImg(e)) e.preventDefault(); });
+
   /* horizontal carousels (users, reviews, event photos) share one stepper */
   function railStep(id, dir){
     const rail = document.getElementById(id);

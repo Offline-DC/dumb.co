@@ -14,9 +14,9 @@ const { path } = Astro.props;
                   <input type="radio" name="plan" value={p.tier} />
                   <span class="ph-radio ph-only" aria-hidden="true"><img class="off" src={phIcon.radioOff} alt="" width="48" height="48" /><img class="on" src={phIcon.radioOn} alt="" width="48" height="48" /></span>
                   <span class="plan-main">
-                    <span class="plan-head"><span class="plan-tier">{p.tier}</span><span class="ph-badge ph-only" data-ph-badge hidden></span><span class="plan-price"><span class="ph-hide">{p.price}</span><span class="ph-only">{p.price.replace("/mo", "")}</span></span></span>
+                    <span class="plan-head"><span class="plan-tier">{p.tier}</span><span class="ph-badge ph-only" data-ph-badge hidden></span><span class="plan-price"><span class="ph-hide" data-plan-price={p.tier} data-fmt="mo">{p.price}</span><span class="ph-only" data-plan-price={p.tier}>{p.price.replace("/mo", "")}</span></span></span>
                     <span class="plan-line"><span class="ph-hide">{p.line}</span><span class="ph-only">{PH_PLAN_LINE[p.tier]}</span></span>
-                    <span class="ph-then ph-only" data-ph-then hidden>then {p.price}</span>
+                    <span class="ph-then ph-only" data-ph-then hidden>then <span data-plan-price={p.tier} data-fmt="mo">{p.price}</span></span>
                   </span>
                 </label>
               ))}

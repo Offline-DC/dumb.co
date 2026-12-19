@@ -336,6 +336,9 @@ content:
           - name: buy_button
             label: Buy button
             type: string
+          - name: buy_refurbished_button
+            label: Buy refurbished button (shows only when the checkout link is dumb.co/checkout; goes to dumb.co/checkout?phone=refurbished, "buy new" to dumb.co/checkout)
+            type: string
           - name: checkout_url
             label: Checkout link (Stripe)
             description: Both buy buttons go here. Must be https://, or the site keeps the old one.
@@ -345,6 +348,11 @@ content:
               message: Must start with https://
           - name: price
             label: Price
+            description: The new phone's price, e.g. $45. Checkout strikes it through beside the refurbished price.
+            type: string
+          - name: refurbished_price
+            label: Refurbished price
+            description: The refurbished phone's price, e.g. $30. Used in the shop's Google product listing.
             type: string
           - name: plan_line
             label: Line under the price
@@ -353,9 +361,6 @@ content:
             label: Bullet points
             type: string
             list: true
-          - name: quiz_link
-            label: Link to the plans
-            type: string
           - name: included_title
             label: Drawer 1 title
             type: string
