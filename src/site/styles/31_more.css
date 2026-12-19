@@ -56,3 +56,9 @@
     #wm-section .contact-ground .more-h{padding-left:0;}
     #wm-section .more-h{font-size:24px;}
   }
+
+  /* contact.exe's support card: the email + phone are centred in the card's
+     spare height (margin:auto, 18_quiz.css). With copy under the card there
+     is none, and the phone sat on the hours strip (Jack, Dec 18) -- so a
+     fixed gap above and below them, whatever the card's height */
+  .contact-card.support .cc-lines{padding:14px 0 26px;}
