@@ -10,10 +10,10 @@ const avg = REVIEWS.avg && REVIEWS.count;
 /* the page's h1 only in the window (Site.astro); h2 in the <template>s */
 const H = Astro.props.h1 ? "h1" : "h2";
 /* Two phones on our own checkout (offline-payments routes/checkout.js):
-     buy new          /checkout?for=main  the NEW phone ($45, CHECKOUT_PHONE_VARIANTS "main")
-     buy refurbished  /checkout           the default phone ($30, CHECKOUT_PHONE_PRICE_ID)
+     buy new          /checkout                     the default phone: NEW ($45, CHECKOUT_PHONE_PRICE_ID)
+     buy refurbished  /checkout?phone=refurbished   CHECKOUT_PHONE_VARIANTS "refurbished" ($30)
    Only when the buy link is that checkout: a Stripe Payment Link can't take
-   the option, so then "buy new" is the link as is and there's no refurb button. */
+   the option, so then there's no refurb button. */
 const ourCheckout = (() => {
   try {
     const u = new URL(c.checkout_url, "https://dumb.co");
@@ -24,13 +24,15 @@ const linkTo = (u) => (/^https?:/.test(c.checkout_url) ? u.href : u.pathname + u
 const newUrl = (() => {
   if (!ourCheckout) return c.checkout_url;
   const u = new URL(ourCheckout.href);
-  u.searchParams.set("for", "main");
+  u.searchParams.delete("for");
+  u.searchParams.delete("phone");
   return linkTo(u);
 })();
 const refurbUrl = (() => {
   if (!ourCheckout || !c.buy_refurbished_button) return "";
   const u = new URL(ourCheckout.href);
   u.searchParams.delete("for");
+  u.searchParams.set("phone", "refurbished");
   return linkTo(u);
 })();
 ---

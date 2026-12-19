@@ -124,11 +124,13 @@ const img = {
 };
 
 /* Refurbished phones (Figma 2014:6653). offline-payments sells two phones:
-     dumb.co/checkout           the refurbished phone (the default phone,
-                                CHECKOUT_PHONE_PRICE_ID; Stripe name "dumbphone 2")
-     dumb.co/checkout?for=main  the NEW phone (Stripe name "NEW dumbphone 2")
-   (?for=dumbwireless etc. are partner pages, NEW phones too.) So the default
-   page's phone line is called "dumbphone 2 (refurbished)", with the new
+     dumb.co/checkout                     the NEW phone (the default phone,
+                                          CHECKOUT_PHONE_PRICE_ID; Stripe name "NEW dumbphone 2")
+     dumb.co/checkout?phone=refurbished   the refurbished phone ({ phone: "refurbished" }
+                                          on POST /checkout/session picks CHECKOUT_PHONE_VARIANTS
+                                          "refurbished"; Stripe name "dumbphone 2")
+   (?for=dumbwireless etc. are partner pages, NEW phones too.) So on the
+   refurbished page the phone line is called "dumbphone 2 (refurbished)", with the new
    phone's price struck through beside it when that is the higher one:
    Stripe's, from GET /checkout/prices (F.prices.phone.new) once offline-payments
    has it; until then, the shop's (shop.json "price"). */
@@ -137,19 +139,20 @@ const NEW_PHONE_PRICE = (() => {
   const n = Math.round(parseFloat(t.replace(/[^\d.]/g, "")) * 100);
   return Number.isFinite(n) && n > 0 ? { amount: n, text: t.replace(/\.00$/, "") } : null;
 })();
-/* Dev server only: /checkout?demo=refurbished shows the
+/* Dev server only: /checkout?phone=refurbished&demo=refurbished shows the
    card as the Figma frame has it (a $30 refurbished phone, $45 new) before
    offline-payments can sell one. Display only: Stripe still charges the real
    session. Never part of a production build (DEMO_FREE is dev only). */
 const REFURB_PAGE = `createCheckoutFlow(CFG, (F) => {
   const q = new URLSearchParams(location.search);
-  // the default page (no ?for=) sells the refurbished phone
-  const asked = !q.has("for");
+  // ?phone=refurbished (never with a partner page's ?for=) sells the refurbished phone
+  const asked = q.get("phone") === "refurbished" && !q.has("for");
   const demo = CFG.DEMO_FREE && asked && q.get("demo") === "refurbished";
   const isRefurb = (li) => asked && !/\\bnew\\b/i.test((li && li.name) || "");
   const isPhone = (li) => !/\\bcases?\\b/i.test((li && li.name) || "");
   const at = (v, n) => ({ ...(v || {}), amount: "$" + (n / 100).toFixed(2), minorUnitsAmount: n });
   return {
+    sessionBody: () => (asked ? { phone: "refurbished" } : {}),
     // NEW phones read "new dumbphone 2": the partner pages' "(dumbwireless)" is for the 3PL, not the buyer
     phoneName: (li) => (isRefurb(li) ? "dumbphone 2 (refurbished)" : String(li.name || "").replace(/\\s*\\([^)]*\\)\\s*$/, "").toLowerCase()),
     phoneLines: (li) => [F.el("p", "ph-weak", isRefurb(li) ? "dumbOS + SIM card. pre-loved and fully tested. expect light cosmetic wear." : "dumbOS + SIM card")],
