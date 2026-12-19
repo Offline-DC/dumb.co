@@ -9,16 +9,29 @@ const c = COPY.shop;
 const avg = REVIEWS.avg && REVIEWS.count;
 /* the page's h1 only in the window (Site.astro); h2 in the <template>s */
 const H = Astro.props.h1 ? "h1" : "h2";
-/* "buy refurbished": our own checkout with the refurbished phone
-   (/checkout?phone=refurbished, src/pages/checkout.astro). Only when the buy
-   link is that checkout: a Stripe Payment Link can't take the option. */
-const refurbUrl = (() => {
+/* Two phones on our own checkout (offline-payments routes/checkout.js):
+     buy new          /checkout?for=main  the NEW phone ($45, CHECKOUT_PHONE_VARIANTS "main")
+     buy refurbished  /checkout           the default phone ($30, CHECKOUT_PHONE_PRICE_ID)
+   Only when the buy link is that checkout: a Stripe Payment Link can't take
+   the option, so then "buy new" is the link as is and there's no refurb button. */
+const ourCheckout = (() => {
   try {
     const u = new URL(c.checkout_url, "https://dumb.co");
-    if (!/\/checkout\/?$/.test(u.pathname) || !c.buy_refurbished_button) return "";
-    u.searchParams.set("phone", "refurbished");
-    return /^https?:/.test(c.checkout_url) ? u.href : u.pathname + u.search;
-  } catch { return ""; }
+    return /\/checkout\/?$/.test(u.pathname) ? u : null;
+  } catch { return null; }
+})();
+const linkTo = (u) => (/^https?:/.test(c.checkout_url) ? u.href : u.pathname + u.search);
+const newUrl = (() => {
+  if (!ourCheckout) return c.checkout_url;
+  const u = new URL(ourCheckout.href);
+  u.searchParams.set("for", "main");
+  return linkTo(u);
+})();
+const refurbUrl = (() => {
+  if (!ourCheckout || !c.buy_refurbished_button) return "";
+  const u = new URL(ourCheckout.href);
+  u.searchParams.delete("for");
+  return linkTo(u);
 })();
 ---
 <div class="sh-hero">
@@ -30,7 +43,7 @@ const refurbUrl = (() => {
       {c.hero_lines.length > 0 && <p class="hero-lines">{c.hero_lines.map((l) => <span>{l}</span>)}</p>}
       {c.hero_sub && <p class="hero-sub" set:html={rich(c.hero_sub)} />}
       <div class="sh-ctas">
-        <a class="sh-cta" href={c.checkout_url} target="_blank" rel="noopener">{c.buy_button}</a>
+        <a class="sh-cta" href={newUrl} target="_blank" rel="noopener">{c.buy_button}</a>
         {refurbUrl && <a class="sh-cta sh-cta-2" href={refurbUrl} target="_blank" rel="noopener">{c.buy_refurbished_button}</a>}
       </div>
     </div>
@@ -159,7 +172,7 @@ const refurbUrl = (() => {
       <h3>{c.end_heading}</h3>
       {c.end_line && <p set:html={rich(c.end_line)} />}
       <div class="sh-ctas">
-        <a class="sh-cta" href={c.checkout_url} target="_blank" rel="noopener">{c.buy_button}</a>
+        <a class="sh-cta" href={newUrl} target="_blank" rel="noopener">{c.buy_button}</a>
         {refurbUrl && <a class="sh-cta sh-cta-2" href={refurbUrl} target="_blank" rel="noopener">{c.buy_refurbished_button}</a>}
       </div>
     </div>

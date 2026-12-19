@@ -15,7 +15,7 @@
  *   stepName(n), nextLabel(n)   a step's name / the continue button's words
  *   checkPhone(), checkStep2()  leaving step 1 / step 2 (null: the plan check as usual)
  *   noPlan()          no plan on this path: none asked for, shown or sent
- *   sessionBody()     extra fields for the POST that makes the session (/checkout: { phone: "refurbished" })
+ *   sessionBody()     extra fields for the POST that makes the session
  *   phoneName(li), phoneLines(li), phoneImage("small"|"large"|"thumb"), summaryNoPlan()
  *   demoView(s)       dev server only: the session as the page wants it shown (a stand-in)
  *   phoneWas(li)      { amount, text }: a higher price to strike through next to the phone's

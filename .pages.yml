@@ -337,7 +337,7 @@ content:
             label: Buy button
             type: string
           - name: buy_refurbished_button
-            label: Buy refurbished button (shows only when the checkout link is dumb.co/checkout)
+            label: Buy refurbished button (shows only when the checkout link is dumb.co/checkout; goes to dumb.co/checkout, "buy new" to dumb.co/checkout?for=main)
             type: string
           - name: checkout_url
             label: Checkout link (Stripe)
