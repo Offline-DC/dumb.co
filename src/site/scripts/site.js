@@ -260,7 +260,6 @@ const SITE = JSON.parse(document.getElementById('site-data').textContent);
 
   function openSection(key){
     if(!sections[key]) return;
-    const wasOpen = openKey;
     if(typeof stopSnake === 'function') stopSnake();
     /* the duck only walks while the window is in the egg; opening a section
        from that state used to leave it walking over the open window */
@@ -291,9 +290,6 @@ const SITE = JSON.parse(document.getElementById('site-data').textContent);
     if(key === 'faq') loadFaq();
     if(key === 'shop' && typeof loadReviews === 'function') loadReviews();
     if(key === 'shop' && typeof plansDrawer === 'function') plansDrawer();
-    /* GA4 view_item (src/site/Ecommerce.astro): once per visit to shop.exe,
-       not again when it's only redrawn (a breakpoint crossing reopens it) */
-    if(key === 'shop' && wasOpen !== 'shop' && window.dcEcommerce) window.dcEcommerce.viewItem();
   }
 
   /* One h1 on the page, about the address showing (EO audit): the section's
@@ -1145,8 +1141,13 @@ function plansDrawer(){}
      back onto history, or back would need pressing twice. */
   const _openSectionRoute = openSection;
   openSection = function(key, fromRoute){
+    const wasOpen = openKey;
     _openSectionRoute(key);
     if(!fromRoute) setRoute(key);
+    /* GA4 view_item (src/site/Ecommerce.astro): once per visit to shop.exe,
+       not again when it's only redrawn (a breakpoint crossing reopens it).
+       After setRoute, so GA records it on /shop and not the page before. */
+    if(openKey === 'shop' && wasOpen !== 'shop' && window.dcEcommerce) window.dcEcommerce.viewItem();
   };
   const _goHomeRoute = goHome;
   goHome = function(fromRoute){

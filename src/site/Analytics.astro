@@ -2,48 +2,23 @@
 /* Analytics, on dumb.co only -- preview and local visits stay out of the
    numbers.
 
-   PRIVACY SIGNALS: neither GTM nor GA loads when the browser sends Global
-   Privacy Control (navigator.globalPrivacyControl) or Do Not Track
+   PRIVACY SIGNALS: GA doesn't load when the browser sends Global Privacy
+   Control (navigator.globalPrivacyControl) or Do Not Track
    (navigator.doNotTrack / window.doNotTrack = "1"). The privacy policy says
-   so -- keep the OPTED_OUT check on both blocks below if either changes.
-
-   GOOGLE TAG MANAGER: put the container id (GTM-XXXXXXX, from
-   tagmanager.google.com > the container > top right) in GTM_ID below and
-   the standard snippet goes in on every page. Tags are then managed in
-   GTM, not here. Empty = not loaded.
+   so -- keep the OPTED_OUT check if this changes.
 
    GOOGLE ANALYTICS: loaded HERE, directly, and only here -- G-6J99WZC0Y0,
    the dumb.co property. (G-J6NFHL9D1L, the old "offline.community" property
    in the Offline GA account that the old site's react-ga4 also reported to,
-   was retired Oct 2026 at Electric Orange's request.) Do NOT also add a
-   GA4 / Google tag for this id inside GTM, or every visit is counted twice. (Oct 15: the
-   GTM container has no tags in it.) If GA ever moves into GTM, add the
-   tags there and delete the gtag block below in the same release.
+   was retired Oct 2026 at Electric Orange's request.) The GA4 ecommerce
+   events (Ecommerce.astro) go to this gtag too.
 
-   GTM HAS ITS OWN DATA LAYER, window.gtmDataLayer -- not the default
-   window.dataLayer that gtag uses. When they shared one, GTM read gtag's
-   config command for G-6J99WZC0Y0 and loaded a SECOND copy of gtag.js
-   (gtag/js?id=G-6J99WZC0Y0&cx=c&gtm=...), ~180 KiB and ~120 ms of main
-   thread on a phone, with no tags in the container to use it (Electric
-   Orange's Oct 28 Lighthouse audit). Anything that pushes events FOR GTM
-   pushes to window.gtmDataLayer. The GA4 ecommerce events don't go through
-   GTM: Ecommerce.astro sends them to this gtag directly (Dec 18 2026), and
-   GTM is due to come off the site once EO has removed its changes. */
-const GTM_ID = "GTM-KRDL288W";
-const GTM_LAYER = "gtmDataLayer";
+   NO GOOGLE TAG MANAGER: GTM-KRDL288W came off the site in Dec 2026, once
+   Electric Orange had checked the events arrive without it. If it ever comes
+   back, don't put a GA4 / Google tag for the id above inside it (every visit
+   would count twice), and don't let it share gtag's window.dataLayer (it
+   then loads a second copy of gtag.js). */
 ---
-{GTM_ID && (
-  <script is:inline define:vars={{ GTM_ID, GTM_LAYER }}>
-    var OPTED_OUT = navigator.globalPrivacyControl === true ||
-      navigator.doNotTrack === "1" || window.doNotTrack === "1";
-    if(!OPTED_OUT && /(^|\.)dumb\.co$/.test(location.hostname)){
-      (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});
-      var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';
-      j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-      })(window,document,'script',GTM_LAYER,GTM_ID);
-    }
-  </script>
-)}
 <script is:inline>
   var OPTED_OUT = navigator.globalPrivacyControl === true ||
     navigator.doNotTrack === "1" || window.doNotTrack === "1";
