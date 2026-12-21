@@ -6,3 +6,9 @@ dist/
 
 # local-only env overrides (e.g. .env.development.local with the sandbox checkout values)
 *.local
+
+# design source files (huge; keep out of git)
+*.psd
+*.psb
+*.zip
+*.crdownload

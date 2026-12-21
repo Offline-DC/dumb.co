@@ -64,6 +64,8 @@ export default defineConfig({
         return !hidden.has(path) && !["faqs", "phone", "setup", "support", "404", "signin", "desktop", "desktop-signin", "order", "activate", "checkout",
           // noindex pages: listing them here too would tell Google two opposite things
           "mobile", "quiz",
+          // hidden page, reached only by its address
+          "secret",
           // the order confirmation: noindex, reached only from a Stripe payment
           "thank-you",
           // the Dumbphone Slide pre-order checkout: noindex, linked only by hand
@@ -74,7 +76,7 @@ export default defineConfig({
   vite: {
     // dev server only: let ngrok tunnels (npm run dev + ngrok http 4321) through
     server: {
-      allowedHosts: [".ngrok-free.dev"],
+      allowedHosts: [".ngrok-free.dev", ".ngrok-free.app", ".ngrok.app", ".ngrok.io"],
       proxy: {
         "/__payments": {
           target: paymentsApi,
