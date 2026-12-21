@@ -59,9 +59,10 @@ are the same React components as before, mounted by Astro. `/internship` and
 `/dumbdown` are rendered to HTML at build time too. Adding one is a line in
 `src/legacy/routes.ts` and a `<Route>` in `src/legacy/LegacyApp.tsx`.
 
-**Old addresses** -- `/phone`, `/faqs`, `/faq/videos`, and the retired
-`/setup` (to /faq) and `/support` (to /contact) -- redirect to their new
-homes (`astro.config.mjs`, and `src/pages/404.astro` for `/faq/videos`).
+**Old addresses** -- `/phone`, `/faqs`, `/faq/videos`, the retired
+`/setup` (to /faq) and `/support` (to /contact), and the removed
+`/demo.mp4` (to /) -- redirect to their new homes (`astro.config.mjs`, and
+`src/pages/404.astro` for `/faq/videos` and `/demo.mp4`).
 
 ## Deploying
 

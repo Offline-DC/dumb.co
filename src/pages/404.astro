@@ -21,7 +21,9 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   </style>
   <script is:inline define:vars={{ base }}>
     /* old addresses that moved, which can't be files of their own */
-    var moved = { "faq/videos": "faq" };
+    /* "": the home page. demo.mp4 was the old demo video, removed Jul 2026;
+       Reddit posts still link to it */
+    var moved = { "faq/videos": "faq", "demo.mp4": "" };
     var here = location.pathname.slice(base.length).replace(/\/+$/, "");
     if (moved[here] !== undefined) location.replace(base + moved[here]);
     /* the quiz was public/mobile/index.html (served at /mobile/) until it
