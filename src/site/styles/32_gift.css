@@ -1,0 +1,56 @@
+  /* ==========================================================================
+     The floating gift button (Dec 21, 2026): a pill in the bottom-right
+     corner on every page, linking to dumb.co/gift. Same ink-on-yellow as the
+     home page's shop button, with the window chrome's hard shadow so it
+     reads as something sitting on the desktop rather than part of the page.
+
+     z-index 50: above the .exe window and the egg (45) so it is never
+     covered on a laptop, below the walking duck (60). On a phone the window
+     becomes a full-screen sheet at 200, so there it goes to 250 -- still
+     under the "not a touchscreen" card (400).
+     ========================================================================== */
+  #gift-fab{
+    position:fixed; z-index:50;
+    right:max(24px, env(safe-area-inset-right));
+    bottom:max(24px, env(safe-area-inset-bottom));
+    display:inline-flex; align-items:center; gap:8px;
+    padding:12px 20px 12px 16px; border-radius:100px;
+    background:var(--black); color:var(--yellow);
+    border:2px solid var(--black);
+    box-shadow:4px 5px 0 rgba(0,0,0,.25);
+    font-family:var(--body); font-weight:700; font-size:15px; line-height:1;
+    text-decoration:none; white-space:nowrap;
+    -webkit-tap-highlight-color:transparent;
+    transition:transform .15s ease, box-shadow .15s ease, background .15s ease, color .15s ease;
+  }
+  #gift-fab svg{width:20px; height:20px; flex:0 0 auto; display:block;}
+  #gift-fab:hover{background:var(--white); color:var(--black); transform:translate(-1px,-2px); box-shadow:5px 7px 0 rgba(0,0,0,.25);}
+  #gift-fab:active{transform:translate(2px,2px); box-shadow:1px 1px 0 rgba(0,0,0,.25);}
+  #gift-fab:focus-visible{outline:3px solid var(--blue); outline-offset:3px;}
+
+  /* the bow gives a little wiggle now and then, so the button is noticed
+     without anything sliding around the page */
+  #gift-fab svg{animation:giftWiggle 6s ease-in-out 2s infinite; transform-origin:50% 60%;}
+  @keyframes giftWiggle{
+    0%, 88%, 100%{transform:rotate(0);}
+    91%{transform:rotate(-12deg);}
+    94%{transform:rotate(10deg);}
+    97%{transform:rotate(-6deg);}
+  }
+  @media (prefers-reduced-motion: reduce){
+    #gift-fab, #gift-fab svg{animation:none; transition:none;}
+  }
+
+  /* phone: the handset is the page, so the button is smaller and tucked
+     into the corner; it stays over the section sheets too */
+  @media (max-width:760px){
+    #gift-fab{
+      z-index:250;
+      right:max(14px, env(safe-area-inset-right));
+      bottom:max(14px, env(safe-area-inset-bottom));
+      padding:10px 16px 10px 13px; font-size:14px; gap:7px;
+      box-shadow:3px 4px 0 rgba(0,0,0,.25);
+    }
+    #gift-fab svg{width:18px; height:18px;}
+  }
+  @media print{ #gift-fab{display:none;} }
