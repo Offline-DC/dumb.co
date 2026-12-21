@@ -74,6 +74,18 @@
     padding:16px 28px; border-radius:100px;
   }
   .sh-end .sh-cta:hover{background:var(--white); color:var(--black);}
+  /* the closing box: new and refurbished both solid, "buy IRL" (Tim) outlined.
+     All three in one row; on a phone new + refurbished share a row and
+     "buy IRL" takes the row under them */
+  .sh-end .sh-cta.sh-cta-2{background:var(--black); color:var(--yellow);}
+  .sh-end .sh-cta.sh-cta-2:hover{background:var(--white); color:var(--black);}
+  .sh-end .sh-cta.sh-irl{background:transparent; color:var(--black);}
+  .sh-end .sh-cta.sh-irl:hover{background:var(--black); color:var(--yellow);}
+  @media (max-width:720px){
+    .sh-end .sh-ctas{display:grid; grid-auto-flow:row; grid-template-columns:repeat(2, minmax(0, 1fr));}
+    .sh-end .sh-ctas > .sh-cta.sh-cta{padding-left:12px; padding-right:12px;}
+    .sh-end .sh-ctas > .sh-irl{grid-column:1 / -1;}
+  }
 
   /* click here 2 buy!!! */
   .sh-buystrip{
