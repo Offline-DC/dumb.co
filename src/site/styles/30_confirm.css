@@ -11,7 +11,7 @@
 
   .cf{min-height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center;
     padding:24px 32px 32px; box-sizing:border-box;}
-  .cf-feedback{width:100%; max-width:326px; display:flex; flex-direction:column; align-items:center; gap:24px; text-align:center;}
+  .cf-feedback{width:100%; max-width:600px; display:flex; flex-direction:column; align-items:center; gap:24px; text-align:center;}
   .cf-feedback[hidden]{display:none;}
 
   .cf-icon{width:80px; height:80px; border-radius:48px; background:#edece4; position:relative; flex:0 0 auto;}  /* primary/fill (solid) */
@@ -22,7 +22,7 @@
   .cf-txt{display:flex; flex-direction:column; gap:16px; width:100%;}
   .cf-txt h1{margin:0; font-family:var(--headline); font-weight:700; font-size:52px; line-height:48.88px;
     letter-spacing:-0.52px; color:var(--text-strong); transform:none; display:block;}
-  .cf-line{margin:0; font-family:var(--body); font-size:17px; line-height:26.35px; color:var(--text-weak);}
+  .cf-line{margin:0; font-family:var(--body); font-size:17px; line-height:26.35px; color:var(--text-weak); text-wrap:pretty;}
   .cf-line a{color:var(--text-strong);}
 
   @media (prefers-reduced-motion: no-preference){
