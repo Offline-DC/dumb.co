@@ -46,7 +46,7 @@ const { section = null, confirm = false } = Astro.props;
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const page = COPY.pages[section ?? "home"];
-const canonical = new URL((section ?? ""), new URL(base, Astro.site ?? "https://dumb.co")).href;
+const canonical = new URL(confirm ? "thank-you" : (section ?? ""), new URL(base, Astro.site ?? "https://dumb.co")).href;
 const shareImage = new URL("og-image-wide.jpg", "https://dumb.co/").href;   // public/og-image-wide.jpg on dumb.co
 const home = COPY.home;
 const BLANK_GIF = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -192,8 +192,8 @@ if (section === "shop") ld.push({
 
   {/* The confirmation's address carries the Stripe session ID (?session_id=
       cs_...). It's moved into this tab's sessionStorage and taken out of the
-      address HERE, before Analytics, so GA and GTM never see it (they read
-      the address once their scripts have loaded, which is after this).
+      address HERE, before Analytics, so GA never sees it (it reads the
+      address once its script has loaded, which is after this).
       Confirmation.astro reads it back. The page then sends a page_view and
       the GA4 purchase event (Ecommerce.astro). */}
   {confirm && (

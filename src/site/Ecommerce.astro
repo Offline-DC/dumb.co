@@ -1,9 +1,7 @@
 ---
 /* GA4 ecommerce events (Electric Orange's "GA4 Ecommerce Data Layer
    Implementation", Dec 11 2026), sent straight to GA4 with the gtag that
-   Analytics.astro loads -- gtag('event', name, params). No GTM in the path:
-   EO asked whether to relay them through a GTM tag or send them direct, and
-   we chose direct (Dec 18 2026), so GTM can come off the site.
+   Analytics.astro loads -- gtag('event', name, params).
 
    Where gtag isn't set up (Do Not Track / Global Privacy Control, preview and
    local builds) nothing is sent; in dev, window.dcEcommerce.log holds what
@@ -13,7 +11,8 @@
    checkout pages (/checkout, /slide) load no analytics because they take
    payment, so the doc's cart steps map onto the site like this:
      view_item       shop.exe opens (/shop, or moving to it in place):
-                     site.js openSection, once per visit to the section
+                     site.js openSection, once per visit to the section,
+                     after the address has changed to /shop
      add_to_cart     a "buy" link to /checkout is pressed: the phone goes
      begin_checkout  into the order as the buyer leaves for the checkout
                      (buy-now, so both at once, add_to_cart first)
@@ -27,21 +26,31 @@
    result button, gift-card QR codes, links in emails). Those orders still
    send purchase.
 
-   Item IDs: the purchase only knows each line item's Stripe product name
-   (GET /checkout/session/status, unchanged), so its item_id is that name,
-   lowercased with spaces as dashes: "Dumbphone 2" -> dumbphone-2, the same
-   id view_item uses. Kept on the website on purpose, not in offline-payments:
-   GA naming isn't the payments service's business. If a product is renamed
-   in Stripe, its purchases get the new id from then on. Amounts are
-   dollars, USD.
+   Item IDs: the Dumbphone 2 is item_id dumbphone-2 in all four events, new
+   or refurbished, so GA4's product reports line up from view to sale;
+   item_variant says which one ("new" | "refurbished"). view_item has no
+   variant: /shop shows both phones. The purchase only knows each line item's
+   Stripe product name, so phoneFromName() below reads the phone from it:
+     "NEW dumbphone 2"                 new
+     "NEW dumbphone 2 (dumbwireless)"  new, sold on a partner page (affiliation)
+     "dumbphone 2"                     refurbished
+   Anything else (cases, the Slide) gets its name lowercased with dashes as
+   its id. Kept on the website on purpose, not in offline-payments: GA naming
+   isn't the payments service's business. If a phone is renamed in Stripe,
+   update phoneFromName(). Amounts are dollars, USD.
    purchase value is merchandise after discounts, without tax or shipping
-   (EO's revenue definition); tax and shipping go in their own fields. */
+   (EO's revenue definition); tax and shipping go in their own fields.
+   Discounts: an item's price is per unit AFTER its discount, and discount is
+   the per-unit amount taken off (GA4's definitions). coupon is the promo code
+   (promo_code from offline-payments; a gift card's own code is never sent,
+   it comes as "gift card"). */
 import { COPY } from "./lib/content";
 
-const price = Number(String(COPY.shop.price ?? "").replace(/[^0-9.]/g, "")) || 0;
-const PHONE = { item_id: "dumbphone-2", item_name: "dumbphone 2", item_category: "phone", price };
+const dollars = (s: unknown) => Number(String(s ?? "").replace(/[^0-9.]/g, "")) || 0;
+const PHONE = { item_id: "dumbphone-2", item_name: "dumbphone 2", item_category: "phone" };
+const PRICES = { new: dollars(COPY.shop.price), refurbished: dollars(COPY.shop.refurbished_price) };
 ---
-<script is:inline define:vars={{ PHONE }}>
+<script is:inline define:vars={{ PHONE, PRICES }}>
   window.dcEcommerce = (function () {
     var BRAND = "Dumb";
     var log = [];
@@ -57,11 +66,22 @@ const PHONE = { item_id: "dumbphone-2", item_name: "dumbphone 2", item_category:
       window.gtag("event", event, params);
       return true;
     }
-    function phoneItem() {
-      return Object.assign({ item_brand: BRAND }, PHONE, { quantity: 1 });
+    /* variant: "new" | "refurbished"; none for /shop, which shows both (at
+       the new phone's price) */
+    function phoneEcommerce(variant) {
+      var price = PRICES[variant || "new"];
+      var item = Object.assign({ item_brand: BRAND }, PHONE, { price: price, quantity: 1 });
+      if (variant) item.item_variant = variant;
+      return { currency: "USD", value: price, items: [item] };
     }
-    function phoneEcommerce() {
-      return { currency: "USD", value: PHONE.price, items: [phoneItem()] };
+    /* the phone's item fields from its Stripe product name, or null if the
+       line isn't a Dumbphone 2 (see "Item IDs" above) */
+    function phoneFromName(name) {
+      var m = /^(new\s+)?dumbphone 2(?:\s*\(([^)]*)\))?$/i.exec(String(name || "").trim());
+      if (!m) return null;
+      var item = Object.assign({}, PHONE, { item_variant: m[1] ? "new" : "refurbished" });
+      if (m[2] && m[2].toLowerCase() !== "refurbished") item.affiliation = m[2].toLowerCase();
+      return item;
     }
     var cents = function (n) { return Math.round(Number(n) || 0) / 100; };
 
@@ -72,17 +92,18 @@ const PHONE = { item_id: "dumbphone-2", item_name: "dumbphone 2", item_category:
       return !!(g && g["G-6J99WZC0Y0"]);
     }
 
+    /* page_location: said outright, so it's never the page they came from */
     function viewItem() {
-      send("view_item", phoneEcommerce());
+      send("view_item", Object.assign(phoneEcommerce(), { page_location: location.href }));
     }
 
     /* add_to_cart + begin_checkout; done() runs once gtag has sent them, or
        after 1s if it hasn't (blocked, slow), so leaving is never held up */
-    function beginCheckout(done) {
+    function beginCheckout(variant, done) {
       var called = false;
       var finish = function () { if (!called) { called = true; if (done) done(); } };
-      send("add_to_cart", phoneEcommerce());
-      var params = phoneEcommerce();
+      send("add_to_cart", phoneEcommerce(variant));
+      var params = phoneEcommerce(variant);
       params.event_callback = finish;
       params.event_timeout = 1000;
       if (!send("begin_checkout", params)) return finish();
@@ -95,22 +116,24 @@ const PHONE = { item_id: "dumbphone-2", item_name: "dumbphone 2", item_category:
       try { if (localStorage.getItem(key)) return; } catch (e) {}
       var items = (s.items || []).map(function (li) {
         var q = Number(li.quantity) || 1;
-        return {
+        var off = Number(li.discount) || 0;
+        var item = Object.assign({ item_brand: BRAND }, phoneFromName(li.name) || {
           item_id: slug(li.name) || "unknown",
           item_name: String(li.name || "").trim().toLowerCase(),
-          item_brand: BRAND,
-          price: cents((Number(li.amount) || 0) / q),
-          quantity: q,
-        };
+        }, { price: cents(((Number(li.amount) || 0) - off) / q), quantity: q });
+        if (off) item.discount = cents(off / q);
+        return item;
       });
-      var sent = send("purchase", {
+      var params = {
         transaction_id: sessionId,
         currency: String(s.currency || "usd").toUpperCase(),
         value: cents((s.amount_subtotal || 0) - (s.amount_discount || 0)),
         tax: cents(s.amount_tax),
         shipping: cents(s.amount_shipping),
         items: items,
-      });
+      };
+      if (s.promo_code) params.coupon = s.promo_code;
+      var sent = send("purchase", params);
       if (sent) try { localStorage.setItem(key, "1"); } catch (e) {}
     }
 
@@ -125,10 +148,12 @@ const PHONE = { item_id: "dumbphone-2", item_name: "dumbphone 2", item_category:
       try { u = new URL(a.href, location.href); } catch (err) { return; }
       var ours = u.origin === location.origin || /(^|\.)dumb\.co$/.test(u.hostname);
       if (!ours || !/\/checkout$/.test(u.pathname) || u.searchParams.has("session_id")) return;
+      // the same rule the checkout page uses (checkout.astro REFURB_PAGE)
+      var variant = u.searchParams.get("phone") === "refurbished" && !u.searchParams.has("for") ? "refurbished" : "new";
       var newTab = a.target === "_blank" || e.metaKey || e.ctrlKey || e.shiftKey;
-      if (newTab || !gtagLoaded()) return beginCheckout();
+      if (newTab || !gtagLoaded()) return beginCheckout(variant);
       e.preventDefault();
-      beginCheckout(function () {
+      beginCheckout(variant, function () {
         if (a.target === "_top" && window.top) window.top.location.href = a.href;
         else location.href = a.href;
       });
