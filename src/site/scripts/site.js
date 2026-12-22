@@ -356,11 +356,11 @@ const SITE = JSON.parse(document.getElementById('site-data').textContent);
     dots.forEach((d, j) => d.classList.toggle('on', j === i));
   }
 
-  /* "buy secret": its rainbow and stars run faster under the mouse. Done here
+  /* "buy secret": its rainbow runs faster under the mouse. Done here
      because a new animation-duration in CSS makes the rainbow jump. */
   function shopShine(btn, on){
     if(!btn.getAnimations) return;
-    btn.getAnimations({ subtree: true }).forEach((a) => {
+    btn.getAnimations().forEach((a) => {
       if(a.animationName) a.updatePlaybackRate(on ? 4 : 1);
     });
   }

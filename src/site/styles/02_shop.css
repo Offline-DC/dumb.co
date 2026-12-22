@@ -53,9 +53,9 @@
   @media (max-width:720px){ .sh-hero .sh-ctas{display:grid; grid-template-columns:minmax(0, 1fr);} }
   .sh-hero .sh-gift svg{width:19px; height:19px; flex:none;}
 
-  /* "buy secret": a rainbow that keeps moving, with three twinkling stars */
+  /* "buy secret": a rainbow that keeps moving */
   .sh-hero .sh-cta.sh-secret{
-    position:relative; min-height:62px; font-size:19px; color:var(--black);
+    min-height:62px; font-size:19px; color:var(--black);
     background:linear-gradient(100deg, var(--yellow), #ff8a3d, var(--pink), var(--blue), #9dffb0, var(--yellow)) 0 0/300% 100%;
     animation:secretFlow 7s linear infinite;
     transition:transform .2s cubic-bezier(.3,1.6,.5,1);
@@ -64,17 +64,9 @@
   @media (hover:hover){
     .sh-hero .sh-secret:hover{transform:translateY(-2px) scale(1.03);}
   }
-  .sh-secret .star{
-    position:absolute; overflow:visible; fill:var(--white); stroke:var(--black); stroke-width:1.8;
-    pointer-events:none; animation:secretTwinkle 2.2s ease-in-out infinite;
-  }
-  .sh-secret .star-a{width:30px; height:30px; left:14px; top:-14px;}
-  .sh-secret .star-b{width:24px; height:24px; right:34px; bottom:-11px; fill:var(--yellow); animation-delay:-.7s;}
-  .sh-secret .star-c{width:18px; height:18px; right:16px; top:-6px; animation-delay:-1.4s;}
   @keyframes secretFlow{to{background-position:-300% 0;}}
-  @keyframes secretTwinkle{50%{transform:scale(.45) rotate(45deg);}}
   @media (prefers-reduced-motion:reduce){
-    .sh-hero .sh-cta.sh-secret, .sh-secret .star{animation:none; transition:none;}
+    .sh-hero .sh-cta.sh-secret{animation:none; transition:none;}
   }
 
   /* two confetti fields, one per shape of the hero (see DOTS_SHOP_NARROW) */

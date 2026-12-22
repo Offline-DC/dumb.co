@@ -35,8 +35,6 @@ const refurbUrl = (() => {
   u.searchParams.set("phone", "refurbished");
   return linkTo(u);
 })();
-/* the four-point star on "buy secret" */
-const STAR = "M12 0c1 8 4 11 12 12-8 1-11 4-12 12-1-8-4-11-12-12 8-1 11-4 12-12z";
 ---
 <div class="sh-hero">
   <div class="dots dots-wide" set:html={DOTS_SHOP()} />
@@ -49,10 +47,9 @@ const STAR = "M12 0c1 8 4 11 12 12-8 1-11 4-12 12-1-8-4-11-12-12 8-1 11-4 12-12z
       <div class="sh-ctas">
         <a class="sh-cta" href={newUrl} target="_blank" rel="noopener">{c.buy_button}</a>
         {refurbUrl && <a class="sh-cta sh-cta-2" href={refurbUrl} target="_blank" rel="noopener">{c.buy_refurbished_button}</a>}
-        {/* the Slide pre-order, at dumb.co/secret (Dec 22). The rainbow and the
-            stars speed up under the mouse (shopShine, site.js). */}
+        {/* the Slide pre-order, at dumb.co/secret (Dec 22). The rainbow
+            speeds up under the mouse (shopShine, site.js). */}
         <a class="sh-cta sh-secret" href="https://dumb.co/secret" target="_blank" rel="noopener" onpointerenter="shopShine(this,true)" onpointerleave="shopShine(this,false)">
-          {["a", "b", "c"].map((k) => <svg class={`star star-${k}`} viewBox="0 0 24 24" aria-hidden="true"><path d={STAR} /></svg>)}
           {c.buy_secret_button}
         </a>
         {/* was the floating button on every page until Dec 22 */}
