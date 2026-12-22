@@ -45,6 +45,39 @@
   .sh-hero .sh-cta.sh-cta-2, .sh-end .sh-cta.sh-cta-2{background:transparent; color:var(--black);}
   .sh-hero .sh-cta.sh-cta-2:hover, .sh-end .sh-cta.sh-cta-2:hover{background:var(--black); color:var(--yellow);}
 
+  /* the hero's four: new | refurbished, then "buy secret" and "gift a
+     dumbphone" a row each under them. On a phone all four are stacked and as
+     wide as the paragraph above them. */
+  .sh-hero .sh-ctas{grid-auto-flow:row; grid-template-columns:repeat(2, minmax(0, 1fr));}
+  .sh-hero .sh-ctas > :is(.sh-secret, .sh-gift, .sh-cta:first-child:nth-last-child(3)){grid-column:1 / -1;}
+  @media (max-width:720px){ .sh-hero .sh-ctas{display:grid; grid-template-columns:minmax(0, 1fr);} }
+  .sh-hero .sh-gift svg{width:19px; height:19px; flex:none;}
+
+  /* "buy secret": a rainbow that keeps moving, with three twinkling stars */
+  .sh-hero .sh-cta.sh-secret{
+    position:relative; min-height:62px; font-size:19px; color:var(--black);
+    background:linear-gradient(100deg, var(--yellow), #ff8a3d, var(--pink), var(--blue), #9dffb0, var(--yellow)) 0 0/300% 100%;
+    box-shadow:4px 4px 0 var(--black);
+    animation:secretFlow 7s linear infinite;
+    transition:transform .2s cubic-bezier(.3,1.6,.5,1), box-shadow .2s;
+  }
+  .sh-hero .sh-secret:active{transform:translate(2px,2px); box-shadow:2px 2px 0 var(--black);}
+  @media (hover:hover){
+    .sh-hero .sh-secret:hover{transform:translate(-2px,-3px) scale(1.03); box-shadow:8px 9px 0 var(--black);}
+  }
+  .sh-secret .star{
+    position:absolute; overflow:visible; fill:var(--white); stroke:var(--black); stroke-width:1.8;
+    pointer-events:none; animation:secretTwinkle 2.2s ease-in-out infinite;
+  }
+  .sh-secret .star-a{width:30px; height:30px; left:14px; top:-14px;}
+  .sh-secret .star-b{width:24px; height:24px; right:34px; bottom:-11px; fill:var(--yellow); animation-delay:-.7s;}
+  .sh-secret .star-c{width:18px; height:18px; right:16px; top:-6px; animation-delay:-1.4s;}
+  @keyframes secretFlow{to{background-position:-300% 0;}}
+  @keyframes secretTwinkle{50%{transform:scale(.45) rotate(45deg);}}
+  @media (prefers-reduced-motion:reduce){
+    .sh-hero .sh-cta.sh-secret, .sh-secret .star{animation:none; transition:none;}
+  }
+
   /* two confetti fields, one per shape of the hero (see DOTS_SHOP_NARROW) */
   .sh-hero .dots-narrow{display:none;}
   @media (max-width:720px){

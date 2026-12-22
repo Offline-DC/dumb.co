@@ -356,6 +356,15 @@ const SITE = JSON.parse(document.getElementById('site-data').textContent);
     dots.forEach((d, j) => d.classList.toggle('on', j === i));
   }
 
+  /* "buy secret": its rainbow and stars run faster under the mouse. Done here
+     because a new animation-duration in CSS makes the rainbow jump. */
+  function shopShine(btn, on){
+    if(!btn.getAnimations) return;
+    btn.getAnimations({ subtree: true }).forEach((a) => {
+      if(a.animationName) a.updatePlaybackRate(on ? 4 : 1);
+    });
+  }
+
   /* ...and, on phones only (the site's 760px, as isPhoneWidth), by swiping
      it: finger or mouse, the photo follows sideways; let go
      past SHOP_SWIPE px (or with a quick flick) and it slides out and the next
@@ -2204,5 +2213,5 @@ function plansDrawer(){}
 Object.assign(window, {
   carouselStep, goToSlide, collapseModal, expandModal, goHome, openSection,
   memScroll, memStep, openMemory, openQuiz, phoneOk, phonePick, railStep,
-  setFaqTab, shopPhotoStep, showPlans, teamKey, toggleFaq,
+  setFaqTab, shopPhotoStep, shopShine, showPlans, teamKey, toggleFaq,
 });

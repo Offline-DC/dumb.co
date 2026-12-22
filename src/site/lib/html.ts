@@ -98,6 +98,7 @@ export function makeDots(count: number, seed: number, avoid?: number[] | number[
   return out.join("");
 }
 export const DOTS_EDGE = () => makeDots(18, 11, [0, 0, 62, 58]);
-export const DOTS_SHOP_NARROW = () => makeDots(14, 11, [0, 0, 80, 46]);
+export const DOTS_SHOP = () => makeDots(18, 11, [0, 0, 62, 100]);
+export const DOTS_SHOP_NARROW = () => makeDots(14, 11, [0, 0, 100, 70]);
 export const DOTS_SHOP_END = () => makeDots(12, 5, [0, 0, 72, 100]);
 export const DOTS_PAGE = () => makeDots(46, 3, [[0, 0, 46, 20], [0, 70, 100, 30]]);
