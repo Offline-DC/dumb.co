@@ -20,8 +20,8 @@
  *   3 info    contact, Stripe's address, the two questions (as /checkout).
  *   4 pay     Stripe's card form, "place order".
  * No cases. Gift cards are the only codes: the box is in the order summary once
- * there's a session (from step 2; phones: step 4), and dumb.co/slide?code=GIFT-…
- * is applied when the session is made. "ships late january or early february"
+ * there's a session (from step 2; phones: steps 1 and 4). dumb.co/slide?code=GIFT-…
+ * makes the session as the page opens, so step 1 already shows the card. "ships late january or early february"
  * is under "shipping" in the summaries, not on the phone card.
  *
  * Talks to offline-payments (VITE_PAYMENT_API_URL, as /checkout; /__payments
@@ -157,6 +157,7 @@ const script = checkoutScript(
               </button>
             ))}
           </div>
+          <div class="ph-promo" data-ph-promo-slot="1"></div>
         </OrderCards>
 
         <section class="sl-q ph-only" data-ph-in="1" aria-labelledby="sl-q-title">
@@ -178,7 +179,7 @@ const script = checkoutScript(
         </section>
 
         <PaySummary />
-        <PromoBox label="gift card code" steps="4" />
+        <PromoBox label="gift card code" />
         <!-- The field and buttons the box works through, as on /checkout; never shown -->
         <div class="ph-hide" hidden>
           <button type="button" data-promo-open></button>
