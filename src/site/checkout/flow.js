@@ -26,6 +26,8 @@
  *   addressFailed(ship, msgEl) → "retry" | "stop" | undefined
  *   payCheck(bad), beforePay(), detailsBody(body), detailsFailed(err, ur),
  *   beforeConfirm(), confirmFailed(r), payReason(err)
+ * CFG.giftCardsOnly: every code must be cleared by offline-payments first
+ * (/slide); without it, a code goes straight to Stripe if that can't be asked.
  *
  * Talks to offline-payments (routes/checkout.js there, or the page's own
  * routes), which holds the Stripe secret key; see the notes in
@@ -331,6 +333,9 @@ function createCheckoutFlow(CFG, page) {
         render: (s) => render(s), redraw: () => redraw(), setPayState: () => setPayState(), relabel: () => relabel(),
         phSetStep: (n, o) => phSetStep(n, o), phTopH: () => phTopH(), inQueue: (fn) => inQueue(fn),
         pushAddress: (next) => pushAddress(next), lockShipping: (next, phone) => lockShipping(next, phone), onShip: (ev, fn) => onShip(ev, fn),
+        // codes: the one Stripe has applied, one from the link (?code=), and applying one
+        get orderCode() { return actions ? orderCode() : null; }, get linkCode() { return linkCode; },
+        applyCode: (code) => inQueue(() => applyCode(code)), promoMsg: (text) => { $("[data-promo-msg]").textContent = text; },
         el: (...a) => el(...a), img: (...a) => img(...a), tidy: (v) => tidy(v), stateName: (c) => stateName(c),
       };
       hk = (typeof page === "function" ? page(F) : page) || {};
@@ -981,6 +986,7 @@ function createCheckoutFlow(CFG, page) {
           return { type: "success" };
         }
         const c = await checkCode(code);
+        if (!c && CFG.giftCardsOnly) return { type: "error", error: { message: "couldn't check that code. try again." } };
         if (!c) return actions.applyPromotionCode(code);
         if (c.plan) { planPromo = { code: c.code, tiers: c.plan.tiers, label: c.plan.label, both: !!c.checkout }; renderPlanPromo(); }
         if (c.checkout) {
@@ -1069,7 +1075,8 @@ function createCheckoutFlow(CFG, page) {
           history.replaceState(history.state, "", u.pathname + u.search + u.hash);
         } catch {}
       }
-      if (promoField && /^[A-Za-z0-9_-]{1,64}$/.test(linkCode)) {
+      // (hk.deferSession: there's no session yet; the page applies it, F.linkCode)
+      if (promoField && !hk.deferSession && /^[A-Za-z0-9_-]{1,64}$/.test(linkCode)) {
         $("[data-promo-open]").hidden = true;
         promoField.hidden = false;
         promoInput.value = linkCode;
@@ -1538,14 +1545,14 @@ function createCheckoutFlow(CFG, page) {
       // messages from the shared code paths show up on phones too
       const mirror = (from, to) => new MutationObserver(() => { $(to).textContent = $(from).textContent; }).observe($(from), { childList: true, characterData: true, subtree: true });
       // order-code and plan-code messages share the phone line, latest first
-      const phPromoLine = () => { $("[data-ph-promo-msg]").textContent = $("[data-plan-promo-msg]").textContent || $("[data-promo-msg]").textContent; };
-      [$("[data-promo-msg]"), $("[data-plan-promo-msg]")].forEach((m) => new MutationObserver(() => {
+      const phPromoLine = () => { $("[data-ph-promo-msg]").textContent = $("[data-plan-promo-msg]")?.textContent || $("[data-promo-msg]").textContent; };
+      [$("[data-promo-msg]"), $("[data-plan-promo-msg]")].filter(Boolean).forEach((m) => new MutationObserver(() => {
         phPromoLine();
         // keep it in sight: the keyboard or the bottom bar can be over it
         const line = $("[data-ph-promo-msg]");
         if (line.textContent && line.offsetParent) line.scrollIntoView({ block: "nearest", behavior: "smooth" });
       }).observe(m, { childList: true, characterData: true, subtree: true }));
-      mirror("[data-case-msg]", "[data-ph-case-msg]");
+      if ($("[data-case-msg]")) mirror("[data-case-msg]", "[data-ph-case-msg]");
       }
       // phones, step 1: under the order card; step 4: inside it, above the
       // total. Wider screens: in the order summary, on every step.
@@ -1752,7 +1759,7 @@ function createCheckoutFlow(CFG, page) {
         const haveTax = taxShown(s, t);
         const tags = (notes, opts) => phTags(s, notes, opts);
         const anyCode = !!((s.discountAmounts || []).find((d) => d.promotionCode) || planPromo);
-        if (phPromo) phPromo.hidden = anyCode; // the "add promotion code" button goes once a code is on
+        if (phPromo) phPromo.hidden = anyCode || !session; // the "add promotion code" button goes once a code is on (/slide: nothing to put one on before there's a session)
 
         // Step 1: phone card (pink), then a yellow card per case colour.
         // Wider screens: just the phone and the cases ("ur phone", 1866:4929);

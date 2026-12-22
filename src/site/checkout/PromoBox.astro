@@ -1,0 +1,18 @@
+---
+/* The promotion code box: a button that opens a field. The script moves it to
+   where it belongs (phones: under the order card on step 1, inside it on step
+   4; wider screens: the order summary); it only fills in and presses the
+   page's hidden desktop field, so codes work the same everywhere.
+   label: "promotion code" (/checkout) or "gift card code" (/slide).
+   steps: the steps it shows on, on phones. */
+import { phIcon } from "./shared";
+const { label = "promotion code", steps = "1 4" } = Astro.props;
+---
+        <div class="ph-promo-box ph-only" data-ph-promo data-ph-in={steps}>
+          <button type="button" class="ph-chip" data-ph-promo-open><img src={phIcon.plus16} alt="" width="16" height="16" />add {label}</button>
+          <div class="ph-promo-field" data-ph-promo-field hidden>
+            <input type="text" placeholder={label} autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label={label} data-ph-promo-input />
+            <button type="button" class="ph-apply" data-ph-promo-apply disabled><span class="txt">apply</span><span class="spinner" aria-hidden="true"></span></button>
+          </div>
+          <p class="msg" data-ph-promo-msg role="alert"></p>
+        </div>

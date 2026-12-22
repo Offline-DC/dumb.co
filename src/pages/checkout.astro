@@ -88,6 +88,7 @@ import CheckoutHead from "../site/checkout/CheckoutHead.astro";
 import Stepper from "../site/checkout/Stepper.astro";
 import OrderCards from "../site/checkout/OrderCards.astro";
 import PaySummary from "../site/checkout/PaySummary.astro";
+import PromoBox from "../site/checkout/PromoBox.astro";
 import ScreenError from "../site/checkout/ScreenError.astro";
 import PlanTitle from "../site/checkout/PlanTitle.astro";
 import ContactGroup from "../site/checkout/ContactGroup.astro";
@@ -367,17 +368,7 @@ const PH_CASE_IMAGES = Object.fromEntries(PH_CASES.map((c) => [c.colour, c.cartI
           </section>
         )}
 
-        <!-- Phones: the promotion code (step 1 under the order card, step 4
-             inside it). Moved between the two by the script; it only fills
-             in and presses the desktop field above, so codes work the same. -->
-        <div class="ph-promo-box ph-only" data-ph-promo data-ph-in="1 4">
-          <button type="button" class="ph-chip" data-ph-promo-open><img src={phIcon.plus16} alt="" width="16" height="16" />add promotion code</button>
-          <div class="ph-promo-field" data-ph-promo-field hidden>
-            <input type="text" placeholder="promotion code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="promotion code" data-ph-promo-input />
-            <button type="button" class="ph-apply" data-ph-promo-apply disabled><span class="txt">apply</span><span class="spinner" aria-hidden="true"></span></button>
-          </div>
-          <p class="msg" data-ph-promo-msg role="alert"></p>
-        </div>
+        <PromoBox />
       </div>
     </aside>
 
