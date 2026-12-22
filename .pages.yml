@@ -339,6 +339,12 @@ content:
           - name: buy_refurbished_button
             label: Buy refurbished button (shows only when the checkout link is dumb.co/checkout; goes to dumb.co/checkout?phone=refurbished, "buy new" to dumb.co/checkout)
             type: string
+          - name: buy_secret_button
+            label: Buy secret button (the rainbow one; goes to dumb.co/secret)
+            type: string
+          - name: gift_button
+            label: Gift button (goes to dumb.co/gift)
+            type: string
           - name: checkout_url
             label: Checkout link (Stripe)
             description: Both buy buttons go here. Must be https://, or the site keeps the old one.

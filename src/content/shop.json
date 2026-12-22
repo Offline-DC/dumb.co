@@ -5,6 +5,8 @@
   "hero_lines": [],
   "buy_button": "buy new",
   "buy_refurbished_button": "buy refurbished",
+  "buy_secret_button": "buy secret",
+  "gift_button": "gift a dumbphone",
   "checkout_url": "https://dumb.co/checkout",
   "price": "$45",
   "refurbished_price": "$30",
