@@ -111,7 +111,7 @@ const PRICE_CENTS = 9500;
 // question is required.
 const ANSWERS = [
   ["no", "no, it’s a new phone", "a new phone with its own SIM. choose this option if u are buying for someone else or want to link a new smartphone. keep in mind that 1 smartphone can be connected to 1 dumbphone only.", "most common"],
-  ["yes", "yes, it’s replacing my dumbphone 2", "move ur SIM over and keep ur plan and number. we text u a code to check.", null],
+  ["yes", "yes, I’m replacing my dumbphone 2", "move ur SIM over and keep ur plan and number. we text u a code to check.", null],
 ];
 
 /* The script: /checkout's (src/site/checkout/flow.js) with the Slide's hooks. */
@@ -127,6 +127,7 @@ const script = checkoutScript(
     },
     planFromQuery: false,
     giftCardsOnly: true,
+    stripeStill: true,
     slide: { TWILIO_API_URL, DEV_NO_TWILIO, PRICE_CENTS, PHOTOS, DEFAULT_COLOUR: SLIDE_DEFAULT_COLOUR },
   },
   `${slideJs}\ncreateCheckoutFlow({ ...CFG, thankYou: slideThankYou }, slidePage);`,
@@ -141,6 +142,20 @@ const script = checkoutScript(
   </CheckoutHead>
 </head>
 <body data-ph-view-other data-slide-colour={SLIDE_DEFAULT_COLOUR}>
+  <!-- Covers the page while the checkout is waiting on something (slide.js, "The
+       loading cover"). Figma "loading" 2131:1237. The arc is the design's own
+       path; pathLength lets slide.css draw it in and out. -->
+  <div class="sl-load" data-load role="status">
+    <svg class="sl-load-spin" width="45.12" height="45.12" viewBox="0 0 45.12 45.12" fill="none" aria-hidden="true">
+      <circle cx="22.56" cy="22.56" r="19.2" stroke-width="6.72" stroke="#14140C" stroke-opacity="0.075" />
+      <g class="sl-load-turn">
+        <path class="sl-load-arc" transform="translate(0 7.9143)" pathLength="1" d="M41.76 14.6457C41.76 17.6757 41.0429 20.6626 39.6673 23.3623C38.2918 26.062 36.2968 28.3979 33.8455 30.1788C31.3942 31.9598 28.5562 33.1353 25.5635 33.6093C22.5709 34.0833 19.5085 33.8423 16.6269 32.906C13.7452 31.9697 11.1261 30.3647 8.98355 28.2222C6.84105 26.0797 5.23603 23.4605 4.29972 20.5788C3.36341 17.6972 3.1224 14.6348 3.59639 11.6422C4.07038 8.64952 5.24591 5.81153 7.02688 3.36024" stroke-width="6.72" stroke-linecap="round" stroke="#38ABFC" />
+      </g>
+    </svg>
+    <!-- one or the other: the text only while a gift card's code is loading -->
+    <p>preparing ur code</p>
+    <span class="ph-sr">loading</span>
+  </div>
   <div class="body">
     <Stepper />
 
@@ -192,7 +207,6 @@ const script = checkoutScript(
 
     <main class="right">
       <div class="col">
-        <section class="screen" data-screen="loading" aria-live="polite"><h2>one sec…</h2></section>
 
         <!-- Sold out (the cap is reached, or SLIDE_CAP=0): on opening the page,
              at "continue", or at "place order" (nothing is charged then). -->

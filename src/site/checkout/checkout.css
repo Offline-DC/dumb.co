@@ -267,7 +267,7 @@
 
     /* Phones: iOS Safari zooms in on focus when input text is under 16px, and
        fingers need ~44px targets. Hit areas grow; the visible look stays. */
-    @media (max-width:600px){
+    @media (max-width:741px){
       .stack-row input, .text-input, .promo-field input{font-size:16px;}
       .tip-btn, .rec-more{position:relative;}
       .tip-btn::before, .rec-more::before{content:""; position:absolute; inset:-12px;}
@@ -279,7 +279,7 @@
     /* ======================================================================
        The 4-step checkout from Figma ("dumb design system" → checkout,
        1762:5849; 390px frames), at every width: the rules below are the
-       phones' look, and tablets and desktops (>600px) re-lay them out further
+       phones' look, and tablets and desktops (>741px) re-lay them out further
        down (the "desktop" section, 1768:5989). Same page, same Stripe
        Elements, same calls to offline-payments: body[data-ph-step] picks
        what each step shows. Stripe's iframes are never moved, only shown and
@@ -291,8 +291,8 @@
     .ph-compare-body, .ph-compare-inner{display:contents;}
     .ph-work{display:contents;} /* phones: just the two columns, one under the other */
     /* phone-only (.ph-mb) and tablet/desktop-only (.ph-dt) parts */
-    @media (max-width:600px){ .ph-dt{display:none !important;} }
-    @media not all and (max-width:600px){ .ph-mb{display:none !important;} }
+    @media (max-width:741px){ .ph-dt{display:none !important;} }
+    @media not all and (max-width:741px){ .ph-mb{display:none !important;} }
 
     /* all widths */
       /* Figma tokens */
@@ -437,7 +437,7 @@
       /* the next-charge box runs the card's full width, no 48px indent (1956:9689, 1953:8877) */
       /* the promo slot, when the code box isn't in it, adds no gap of its own */
       .ph-sum > [data-ph-promo-slot4]:empty, .ph-sum > [data-ph-promo-slot-sum]:empty{display:none;}
-      @media (max-width:600px){
+      @media (max-width:741px){
         .ph-sum{padding:16px;}
         .ph-sum-next .ph-row > :first-child{flex:1 0 auto; max-width:60%; white-space:normal;}
         .ph-sum-next-val{flex:0 1 auto;}
@@ -676,7 +676,7 @@
       body[data-ph-step] .ph-bar{display:flex; align-items:center; gap:8px; position:fixed; left:0; right:0; bottom:0; z-index:4; padding:16px 24px 24px; padding-bottom:max(24px, env(safe-area-inset-bottom)); background:rgba(255,254,245,.85); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); border-top:1px solid var(--ph-stroke);}
       .ph-back{flex:none; display:flex; align-items:center; justify-content:center; min-height:56px; margin:0; padding:12px 16px 16px; border:0; border-radius:96px; background:var(--ph-fill); color:var(--ph-strong); font-family:var(--ph-display); font-weight:500; font-size:20px; line-height:1.4; letter-spacing:0; text-transform:lowercase; white-space:nowrap; cursor:pointer;}
       body[data-ph-step] .ph-back[hidden]{display:none;}
-      @media (max-width:600px){ body[data-ph-step][data-ph-typing] .ph-bar{display:none;} } /* typing: the keyboard has the bottom of the screen */
+      @media (max-width:741px){ body[data-ph-step][data-ph-typing] .ph-bar{display:none;} } /* typing: the keyboard has the bottom of the screen */
       .ph-back:focus-visible, .ph-next:focus-visible{outline:2px solid var(--ph-strong); outline-offset:2px;}
       .ph-next{flex:1 0 0; display:flex; align-items:center; justify-content:center; min-height:56px; margin:0; padding:12px 16px 16px; border:0; border-radius:96px; background:var(--ph-dark); color:var(--ph-on-dark); font-family:var(--ph-display); font-weight:800; font-size:20px; line-height:1.4; letter-spacing:0; text-transform:lowercase; white-space:nowrap; cursor:pointer;}
       /* hover (Figma 274:706 / 234:2485): the "state" layer gets the hovered overlay */
@@ -702,14 +702,14 @@
     }
 
     /* ======================================================================
-       Tablets and desktops (>600px): Figma "desktop" section 1768:5989
+       Tablets and desktops (>741px): Figma "desktop" section 1768:5989
        (1512px frames). A sticky header (logo + stepper), the step on the
        left, and the order summary with back / continue on the right, on
        every step. Tablets (≤1024px) are the same layout with the
        "Aa typography" collection's tablet mode: h2 40, h3 26 (desktop 48 /
        30, phones 36 / 28); body sizes are the same in every mode.
        ====================================================================== */
-    @media not all and (max-width:600px){
+    @media not all and (max-width:741px){
       body[data-ph-step]{--ph-h2:48px; --ph-h3:30px; --ph-pad:96px;}
       body[data-ph-step] .body{display:block; padding-bottom:0;}
 
@@ -749,7 +749,7 @@
       body[data-ph-step] .compare table{font-size:17px; letter-spacing:-.34px;}
       body[data-ph-step] .compare th:nth-child(2){width:60px;} body[data-ph-step] .compare th:nth-child(3){width:76px;} body[data-ph-step] .compare th:nth-child(4){width:84px;}
       body[data-ph-step] .compare td.mark{padding:4.75px 4px 4px;} /* centred on a 25.5px line */
-      /* landscape phones and narrow windows (601-760): the column is too narrow
+      /* small tablets and narrow windows (742-760): the column is too narrow
          for the wide table, so the phone sizes */
       @media (max-width:760px){
         body[data-ph-step] .compare table{font-size:14px; letter-spacing:-.28px;}
@@ -773,5 +773,14 @@
       @media (max-width:1024px){
         body[data-ph-step]{--ph-h2:40px; --ph-h3:26px; --ph-pad:32px;}
         body[data-ph-step] .ph-work{column-gap:32px;}
+        /* no room beside "next monthly charge": its price goes under it, whole */
+        .ph-sum-next .ph-row{flex-wrap:wrap;}
+        .ph-sum-next .ph-sum-next-val{flex:1 0 auto; max-width:100%;}
+      }
+      /* "back" and "place order · $102.60" beside each other in a narrow summary:
+         the smallest phones' button size */
+      @media (max-width:1100px){ body[data-ph-step="4"] .ph-side .ph-bar{gap:8px;} }
+      @media (max-width:920px){
+        body[data-ph-step="4"] .ph-side .ph-next, body[data-ph-step="4"] .ph-side .ph-back{font-size:17px; padding-left:10px; padding-right:10px;}
       }
     }

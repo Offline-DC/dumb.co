@@ -28,6 +28,7 @@
  *   beforeConfirm(), confirmFailed(r), payReason(err)
  *   sessionForCode()  a code was entered before there's a session: make one → true once it's ready
  *   codeLoading()     the page is putting a code on by itself (the code box waits)
+ * CFG.stripeStill: Stripe's forms load and work without animations (/slide)
  * CFG.giftCardsOnly: every code must be cleared by offline-payments first
  * (/slide); without it, a code goes straight to Stripe if that can't be asked.
  *
@@ -61,9 +62,9 @@ function createCheckoutFlow(CFG, page) {
     const screens = document.querySelectorAll("[data-screen]");
     // Every width gets the 4-step layout: body[data-ph-step]. Set as soon as
     // the page runs so the loading and error screens are styled too. phMq is
-    // phones (≤600px): the fixed bottom bar and per-step summaries; wider
+    // phones (≤741px): the fixed bottom bar and per-step summaries; wider
     // screens get the desktop frames (summary column, buttons under it).
-    const phMq = matchMedia("(max-width:600px)");
+    const phMq = matchMedia("(max-width:741px)");
     let phStepNow = 1;
     // The shipping form comes above the two survey questions (all frames).
     // Move the questions (never Stripe's form: moving its iframe reloads it),
@@ -383,7 +384,12 @@ function createCheckoutFlow(CFG, page) {
         : "checkout couldn't load. try again in a minute."));
 
       // Stripe's Elements, dressed like the mockup's fields.
+      // CFG.stripeStill (/slide): none of Stripe's own animations -- no moving
+      // placeholder while its forms load, nothing moving in their fields.
+      const still = CFG.stripeStill ? { disableAnimations: true } : {};
+      const stillLoad = CFG.stripeStill ? { loader: "never" } : {};
       const appearance = {
+        ...still,
         theme: "stripe",
         // "condensed": card number / expiry / CVC joined into one box, and the
         // address fields stacked, as on Stripe's hosted checkout (the mockup).
@@ -416,6 +422,7 @@ function createCheckoutFlow(CFG, page) {
       // Phones, step 3 (address): the Figma fields (no fill, #898985 edge, 8px corners,
       // Helvetica Now 17px, lowercase labels). Chosen once, at load.
       const phAppearance = {
+        ...still,
         theme: "stripe",
         inputs: "condensed",
         labels: "above",
@@ -468,8 +475,8 @@ function createCheckoutFlow(CFG, page) {
       // Stripe's checkout and its two forms for a session (its client secret, or a promise of one).
       function mountSession(secret) {
         const co = init({ clientSecret: secret, elementsOptions: onPhone
-          ? { appearance: phAppearance, fonts: phFonts, syncAddressCheckbox: "none" }
-          : { appearance, syncAddressCheckbox: "none" } });
+          ? { ...stillLoad, appearance: phAppearance, fonts: phFonts, syncAddressCheckbox: "none" }
+          : { ...stillLoad, appearance, syncAddressCheckbox: "none" } });
         checkout = co;
         shippingEl = co.createShippingAddressElement(SHIP_OPTS);
         shippingEl.mount("#shipping-element");

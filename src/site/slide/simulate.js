@@ -15,6 +15,8 @@
  *   card 4000 0000 0000 0002   declined
  *   card 4000 0000 0000 9995   declined, insufficient funds
  *   texted code                any 6 digits; 000000 is a wrong code
+ *   gift card                  any code starting with GIFT: $75 off, after about
+ *                              3 seconds in all, as on the live site; others are refused
  *   /slide?simulate=filled     the info step already filled in with a made-up buyer
  *   /slide?simulate=soldout    the sold-out screen
  *   /slide?simulate=off        the real sandbox instead
@@ -28,10 +30,27 @@ function simulateSlide({ base, priceCents, noTwilio }) {
   const SIMULATED_ID = /^cs_test_simulated(New|Swap)/;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const usd = (cents) => ({ amount: `$${(cents / 100).toFixed(2)}`, minorUnitsAmount: cents });
-  const money = (taxed) => {
-    const tax = taxed ? Math.round(priceCents * TAX) : 0;
-    return { tax, total: priceCents + tax };
+  const GIFT_CENTS = Math.min(7500, priceCents);
+  const GIFT_MS = 2200; // the promo call; with the session and Stripe's part, about 3 seconds
+  const giftKey = (id) => `simulated-gift-${id}`; // so /thank-you shows it too
+  const money = (taxed, off = 0) => {
+    const tax = taxed ? Math.round((priceCents - off) * TAX) : 0;
+    return { tax, total: priceCents - off + tax };
   };
+
+  // The page takes ?code= out of the address, so a refresh (or the dev server's
+  // own reload after an edit) would open without the card. Here it's put back.
+  if (on && /\/slide\/?$/.test(location.pathname)) {
+    const url = new URL(location.href);
+    const code = url.searchParams.get("code");
+    const kept = sessionStorage.getItem("simulated-link-code");
+    const nav = performance.getEntriesByType("navigation")[0];
+    if (code) sessionStorage.setItem("simulated-link-code", code);
+    else if (kept && nav && nav.type === "reload") {
+      url.searchParams.set("code", kept);
+      history.replaceState(history.state, "", url);
+    } else sessionStorage.removeItem("simulated-link-code");
+  }
 
   // ---- The servers' answers
   const BUYER = mode === "filled" ? { name: "Test Buyer", phone: "+12025550142", address: { line1: "123 Example St", line2: "", city: "Boston", state: "MA", postal_code: "02108", country: "US" } } : null;
@@ -52,14 +71,20 @@ function simulateSlide({ base, priceCents, noTwilio }) {
       if (!b.plan === !b.swap_token) return [400, { error: "plan_or_swap_required" }];
       return { ok: true, swap: !!b.swap_token };
     },
+    "/__payments/checkout/slide/session/promo": (b) => {
+      if (!b.code) return { ok: true }; // a code taken off
+      const code = String(b.code).trim().toUpperCase();
+      return code.startsWith("GIFT") ? { checkout: true, code, gift: true } : { message: "that code isn't valid." };
+    },
     "/__twilio/slide_swap/start": () => ({ ok: true }),
     "/__twilio/slide_swap/verify": (b) => (b.code === "000000" ? [400, { error: "invalid_code" }] : { swap_token: "simulated".repeat(5) }),
   };
   function paidStatus(id) {
-    const { tax, total } = money(true);
+    const off = sessionStorage.getItem(giftKey(id)) ? GIFT_CENTS : 0;
+    const { tax, total } = money(true, off);
     return {
       status: "complete", payment_status: "paid", currency: "usd", swap: SIMULATED_ID.exec(id)[1] === "Swap",
-      amount_subtotal: priceCents, amount_shipping: 0, amount_discount: 0, amount_tax: tax, amount_total: total,
+      amount_subtotal: priceCents, amount_shipping: 0, amount_discount: off, amount_tax: tax, amount_total: total,
       items: [{ name: "Dumbphone Slide", quantity: 1, amount: priceCents }],
     };
   }
@@ -77,7 +102,7 @@ function simulateSlide({ base, priceCents, noTwilio }) {
       out = [503, { error: "dev_no_twilio" }]; // the real sandbox, but no texting backend is set: slide.js says so
     }
     if (!out) return realFetch(input, init);
-    await wait(400);
+    await wait(url.pathname.endsWith("/promo") && /"code"/.test((init && init.body) || "") ? GIFT_MS : 400);
     const [status, body] = Array.isArray(out) ? out : [200, out];
     return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   };
@@ -101,23 +126,24 @@ function simulateSlide({ base, priceCents, noTwilio }) {
     "0002": "Your card was declined.",
     "9995": "Your card has insufficient funds.",
   };
-  function simulatedCheckout(stripe, { appearance, fonts }) {
+  function simulatedCheckout(stripe, { appearance, fonts, loader = "auto" }) {
     const mine = order;
-    const elements = stripe.elements({ mode: "payment", amount: priceCents, currency: "usd", paymentMethodTypes: ["card"], appearance, fonts });
+    const elements = stripe.elements({ mode: "payment", amount: priceCents, currency: "usd", paymentMethodTypes: ["card"], appearance, fonts, loader });
     const listeners = [];
     let phone = "";
     const getSession = () => {
-      const { tax, total } = money(!!mine.ship);
+      const off = mine.gift ? GIFT_CENTS : 0;
+      const { tax, total } = money(!!mine.ship, off);
       return {
         id: mine.id,
         status: { type: "open" },
         currency: "usd",
         email: mine.email,
-        lineItems: [{ id: "li_simulated", name: "Dumbphone Slide", quantity: 1, subtotal: usd(priceCents), total: usd(priceCents) }],
-        discountAmounts: [],
+        lineItems: [{ id: "li_simulated", name: "Dumbphone Slide", quantity: 1, subtotal: usd(priceCents), total: usd(priceCents - off) }],
+        discountAmounts: mine.gift ? [{ promotionCode: mine.gift, displayName: "gift card", amount: usd(off) }] : [],
         shipping: { shippingOption: { displayName: "Free shipping" } },
         shippingAddress: mine.ship,
-        total: { subtotal: usd(priceCents), discount: usd(0), shippingRate: usd(0), taxExclusive: usd(tax), taxInclusive: usd(0), total: usd(total) },
+        total: { subtotal: usd(priceCents), discount: usd(off), shippingRate: usd(0), taxExclusive: usd(tax), taxInclusive: usd(0), total: usd(total) },
       };
     };
     const changed = () => {
@@ -128,6 +154,17 @@ function simulateSlide({ base, priceCents, noTwilio }) {
     const failed = (error) => ({ type: "error", error });
     const actions = {
       getSession,
+      applyPromotionCode: async (code) => {
+        await wait(300);
+        mine.gift = code;
+        sessionStorage.setItem(giftKey(mine.id), "1");
+        return changed();
+      },
+      removePromotionCode: async () => {
+        mine.gift = null;
+        sessionStorage.removeItem(giftKey(mine.id));
+        return changed();
+      },
       updateEmail: async (email) => { mine.email = email; return changed(); },
       updateBillingAddress: async () => changed(),
       runServerUpdate: async (fn) => { await fn(); return changed(); },

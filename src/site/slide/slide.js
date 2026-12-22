@@ -96,6 +96,7 @@ function slidePage(F) {
   // A card from the link, or one already on the order when the answer changes,
   // goes on by itself. body[data-gift-loading] is there meanwhile, for styling.
   let giftLoading = null;
+  let opening = true; // until ready() is done
   const cardWaiting = () => giftCode || F.orderCode || (!linkCodeRead && /^[A-Za-z0-9_-]{1,64}$/.test(F.linkCode));
   function loadGift() {
     if (confirmTried || !cardWaiting()) return;
@@ -103,12 +104,80 @@ function slidePage(F) {
     giftLoading = mine;
     document.body.toggleAttribute("data-gift-loading", true);
     F.redraw();
+    // the loading cover only as the page opens from a link: changing the answer
+    // never covers the page
+    if (opening) cover("code", true);
     openEarly().then(() => {
       if (giftLoading !== mine) return; // the answer changed again
       giftLoading = null;
       document.body.removeAttribute("data-gift-loading");
       F.redraw();
+      cover("code", false); // the new price is drawn, or the card was refused
     });
+  }
+
+  // ---- The loading cover: over the whole window (body[data-slide-loading],
+  // slide.css) for as long as something here is being waited for:
+  //   "code"     a gift card from the link, as the page opens: until the new price is drawn, or it's refused
+  //   "typed"    the same for one typed into the gift card box
+  //   "session"  "continue": until there's a session
+  //   "form"     the info / pay step: until Stripe's form on it has drawn
+  // "preparing ur code" is under the ring only while a code is loading (a new
+  // session puts the order's code on again, so that counts too).
+  const waits = new Set();
+  let focusWas = null;
+  function cover(why, on) {
+    if (on) waits.add(why); else waits.delete(why);
+    const now = waits.size > 0;
+    // not on the way out: the text fades with the ring
+    if (now) $("[data-load]").toggleAttribute("data-code", waits.has("code") || waits.has("typed") || (waits.has("session") && !!(giftCode || F.orderCode)));
+    if (now === document.body.hasAttribute("data-slide-loading")) return;
+    if (now) focusWas = document.activeElement;
+    document.body.toggleAttribute("data-slide-loading", now);
+    $(".body").inert = now; // nothing behind it can be tabbed to
+    if (now) return;
+    // focus goes back where it was; if that's gone, to the step's heading
+    let to = focusWas;
+    if (!to || to === document.body || !to.offsetParent) {
+      to = F.step > 1 && $$(".ph-h2").find((x) => x.offsetParent);
+      if (to) to.tabIndex = -1;
+    }
+    if (to) to.focus({ preventScroll: true });
+  }
+  // Only what takes a moment: something already there doesn't flash the cover.
+  async function covered(why, job) {
+    const timer = setTimeout(() => cover(why, true), 100);
+    try { return await job(); } finally { clearTimeout(timer); cover(why, false); }
+  }
+  // A typed code: flow.js marks its "apply" button busy for as long as it takes.
+  let typedTimer = 0;
+  const applyBtn = $("[data-promo-apply]");
+  new MutationObserver(() => {
+    clearTimeout(typedTimer);
+    if (applyBtn.getAttribute("aria-busy") === "true") typedTimer = setTimeout(() => cover("typed", true), 100);
+    else cover("typed", false);
+  }).observe(applyBtn, { attributes: true, attributeFilter: ["aria-busy"] });
+  // Stripe's form on a step: its frame has a height once it has drawn. After
+  // FORM_MS the step shows anyway, so a form that fails can't trap anyone.
+  const FORM_MS = 20000;
+  const FORMS = { 3: "#shipping-element", 4: "#payment-element" };
+  let formTimer = 0;
+  function coverForForm(n) {
+    clearInterval(formTimer);
+    if (!FORMS[n]) { cover("form", false); return; }
+    // nothing to wait for: the form is hidden (the address is in, as its
+    // summary), or nothing is due, so there may be no card to ask for
+    const total = () => F.session && F.session.total && F.session.total.total;
+    const skip = () => !$(FORMS[n]).offsetParent || (n === 4 && !!total() && total().minorUnitsAmount === 0);
+    const drawn = () => skip() || $$(`${FORMS[n]} iframe`).some((f) => f.offsetHeight > 60);
+    if (drawn()) { cover("form", false); return; }
+    const from = Date.now();
+    formTimer = setInterval(() => {
+      const waited = Date.now() - from;
+      if (!drawn() && waited < FORM_MS) { if (waited >= 100) cover("form", true); return; } // no flash, as covered()
+      clearInterval(formTimer);
+      cover("form", false);
+    }, 50);
   }
 
   // An error line under the question goes away: near the bottom of the page the
@@ -557,8 +626,10 @@ function slidePage(F) {
       }
       // the session for this answer (made now, or again if the answer changed); unpicked meanwhile: stay here
       // one already on its way for this answer (openEarly): wait for that one
-      const made = early && early.answer === answerCode() ? await early.done : false;
-      return (made || (await openSession())) && !!replacing;
+      return covered("session", async () => {
+        const made = early && early.answer === answerCode() ? await early.done : false;
+        return (made || (await openSession())) && !!replacing;
+      });
     },
     checkStep2: () => {
       if (replacing !== "yes") return null; // "No": the plan, as /checkout
@@ -568,8 +639,11 @@ function slidePage(F) {
       (swapPhone ? codeInput : phoneInput).focus();
       return false;
     },
-    beforeGo: async () => !(F.step > 1 && sessionOld()) || renewSession(stepMsg()),
-    onStep: (n) => { if (n === 4 && !F.busy) payMsg.textContent = ""; }, // a message from an earlier try doesn't greet them
+    beforeGo: async () => !(F.step > 1 && sessionOld()) || covered("session", () => renewSession(stepMsg())),
+    onStep: (n) => {
+      if (n === 4 && !F.busy) payMsg.textContent = ""; // a message from an earlier try doesn't greet them
+      coverForForm(n);
+    },
     // our own name: the session starts on one SKU's price until Pay picks the colour's
     phoneName: () => `dumbphone slide · ${colour}`,
     // the shipping date is under "shipping" in the summaries only (shipNote)
@@ -666,6 +740,7 @@ function slidePage(F) {
       const kept = answerRadios.find((r) => r.checked);
       if (kept) setReplacing(kept.value);
       loadGift();
+      opening = false;
       F.relabel();
       // sold out already? Say so straight away. If this can't be asked, nothing
       // waits on it: making the session (leaving step 1) checks again.
