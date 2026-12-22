@@ -76,8 +76,23 @@ function slidePage(F) {
     let r;
     try { r = await F.applyCode(code); } catch { r = null; }
     if (gen !== sessionGen) return; // dropped meanwhile: the next session tries it
-    giftCode = null;
-    if (!r || r.type === "error") F.promoMsg(`${code}: ${(r && r.error && r.error.message) || "couldn't add that gift card. try again."}`);
+    // refused (a big card on a swap, say): kept, the next session may take it
+    if (r && r.type !== "error") giftCode = null;
+    else F.promoMsg(`${code}: ${(r && r.error && r.error.message) || "couldn't add that gift card. try again."}`);
+  }
+
+  // Opened with a gift card (?code=): the session is made straight away, for
+  // the answer so far ("No" until they say), so step 1 already shows the card
+  // on the order, as /checkout does. A changed answer makes it again. Quiet if
+  // it fails: "continue" tries again and says why.
+  let preview = null; // { answer, done } while one is being made
+  function previewGift() {
+    if (confirmTried || !/^[A-Za-z0-9_-]{1,64}$/.test(F.linkCode)) return;
+    const answer = answerCode();
+    if (preview && preview.answer === answer) return;
+    const mine = { answer, done: openSession(document.createElement("p")).catch(() => false) };
+    preview = mine;
+    mine.done.then(() => { if (preview === mine) preview = null; });
   }
 
   // An error line under the question goes away: near the bottom of the page the
@@ -266,6 +281,7 @@ function slidePage(F) {
       F.relabel();
       F.redraw();
     });
+    previewGift();
   }
   answerRadios.forEach((r) => r.addEventListener("change", () => { if (r.checked) setReplacing(r.value); }));
   // Clicking the picked answer again unpicks it. (On a new pick, "click" comes
@@ -522,7 +538,9 @@ function slidePage(F) {
         return false;
       }
       // the session for this answer (made now, or again if the answer changed); unpicked meanwhile: stay here
-      return (await openSession()) && !!replacing;
+      // one already on its way for this answer (previewGift): wait for that one
+      const made = preview && preview.answer === answerCode() ? await preview.done : false;
+      return (made || (await openSession())) && !!replacing;
     },
     checkStep2: () => {
       if (replacing !== "yes") return null; // "No": the plan, as /checkout
@@ -629,6 +647,7 @@ function slidePage(F) {
       // an answer the browser kept from before a reload counts
       const kept = answerRadios.find((r) => r.checked);
       if (kept) setReplacing(kept.value);
+      previewGift();
       F.relabel();
       // sold out already? Say so straight away. If this can't be asked, nothing
       // waits on it: making the session (leaving step 1) checks again.
