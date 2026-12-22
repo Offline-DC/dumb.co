@@ -40,7 +40,7 @@ const refurbUrl = (() => {
   <div class="dots dots-wide" set:html={DOTS_SHOP()} />
   <div class="dots dots-narrow" set:html={DOTS_SHOP_NARROW()} />
   <div class="hero-in">
-    <div>
+    <div class="hero-text">
       <H data-page-h="h2">{c.heading || c.product_name}</H>
       {c.hero_lines.length > 0 && <p class="hero-lines">{c.hero_lines.map((l) => <span>{l}</span>)}</p>}
       {c.hero_sub && <p class="hero-sub" set:html={rich(c.hero_sub)} />}
