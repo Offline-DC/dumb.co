@@ -19,10 +19,10 @@
  *             answer starts the later steps again; "No" drops the token.
  *   3 info    contact, Stripe's address, the two questions (as /checkout).
  *   4 pay     Stripe's card form, "place order".
- * No cases. Gift cards are the only codes: the box is in the order summary once
- * there's a session (from step 2; phones: steps 1 and 4). dumb.co/slide?code=GIFT-…
- * makes the session as the page opens, so step 1 already shows the card. "ships late january or early february"
- * is under "shipping" in the summaries, not on the phone card.
+ * No cases. Gift cards are the only codes. The box is in the order summary on
+ * every step (phones: steps 1 and 4). A card entered on step 1, or in the link
+ * (dumb.co/slide?code=GIFT-…), makes the session early so it shows right away.
+ * "ships late january or early february" is under "shipping" in the summaries, not on the phone card.
  *
  * Talks to offline-payments (VITE_PAYMENT_API_URL, as /checkout; /__payments
  * on the dev server):
