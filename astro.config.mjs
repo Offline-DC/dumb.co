@@ -65,12 +65,8 @@ export default defineConfig({
           // "faq": a 301 to help.dumb.co in Cloudflare; help.dumb.co has its own sitemap
           // noindex pages: listing them here too would tell Google two opposite things
           "mobile", "quiz",
-          // hidden page, reached only by its address
-          "secret",
           // the order confirmation: noindex, reached only from a Stripe payment
-          "thank-you",
-          // the Dumbphone Slide pre-order checkout: noindex, linked only by hand
-          "slide"].includes(path);
+          "thank-you"].includes(path);
       },
     }),
   ],
