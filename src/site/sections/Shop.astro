@@ -4,7 +4,7 @@
 import { COPY } from "../lib/content";
 import { A } from "../lib/assets";
 import { REVIEWS, REVIEWS_PAGE } from "../lib/reviews";
-import { paras, rich, starRow, DOTS_EDGE, DOTS_SHOP_NARROW, DOTS_SHOP_END } from "../lib/html";
+import { paras, rich, starRow, DOTS_SHOP, DOTS_SHOP_NARROW, DOTS_SHOP_END } from "../lib/html";
 const c = COPY.shop;
 const avg = REVIEWS.avg && REVIEWS.count;
 /* the page's h1 only in the window (Site.astro); h2 in the <template>s */
@@ -37,16 +37,31 @@ const refurbUrl = (() => {
 })();
 ---
 <div class="sh-hero">
-  <div class="dots dots-wide" set:html={DOTS_EDGE()} />
+  <div class="dots dots-wide" set:html={DOTS_SHOP()} />
   <div class="dots dots-narrow" set:html={DOTS_SHOP_NARROW()} />
   <div class="hero-in">
-    <div>
+    <div class="hero-text">
       <H data-page-h="h2">{c.heading || c.product_name}</H>
       {c.hero_lines.length > 0 && <p class="hero-lines">{c.hero_lines.map((l) => <span>{l}</span>)}</p>}
       {c.hero_sub && <p class="hero-sub" set:html={rich(c.hero_sub)} />}
       <div class="sh-ctas">
         <a class="sh-cta" href={newUrl} target="_blank" rel="noopener">{c.buy_button}</a>
         {refurbUrl && <a class="sh-cta sh-cta-2" href={refurbUrl} target="_blank" rel="noopener">{c.buy_refurbished_button}</a>}
+        {/* the Slide pre-order, at dumb.co/secret (Dec 22). The rainbow
+            speeds up under the mouse (shopShine, site.js). */}
+        <a class="sh-cta sh-secret" href="https://dumb.co/secret" target="_blank" rel="noopener" onpointerenter="shopShine(this,true)" onpointerleave="shopShine(this,false)">
+          {c.buy_secret_button}
+        </a>
+        {/* was the floating button on every page until Dec 22 */}
+        <a class="sh-cta sh-cta-2 sh-gift" href="https://dumb.co/gift" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="8" width="18" height="4" rx="1" />
+            <path d="M12 8v13" />
+            <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
+            <path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5a2.5 2.5 0 0 1 0 5" />
+          </svg>
+          {c.gift_button}
+        </a>
       </div>
     </div>
     <div class="hero-phone">

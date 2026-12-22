@@ -45,6 +45,35 @@
   .sh-hero .sh-cta.sh-cta-2, .sh-end .sh-cta.sh-cta-2{background:transparent; color:var(--black);}
   .sh-hero .sh-cta.sh-cta-2:hover, .sh-end .sh-cta.sh-cta-2:hover{background:var(--black); color:var(--yellow);}
 
+  /* the hero's four: new | refurbished, then "buy secret" and "gift a
+     dumbphone" a row each under them. The same on a phone, where the rows are
+     as wide as the paragraph above them. */
+  .sh-hero .sh-ctas{grid-auto-flow:row; grid-template-columns:repeat(2, minmax(0, 1fr));}
+  .sh-hero .sh-ctas > :is(.sh-secret, .sh-gift, .sh-cta:first-child:nth-last-child(3)){grid-column:1 / -1;}
+  @media (max-width:720px){
+    /* side by side only while each half is at least 128px ("buy refurbished"
+       needs it); narrower than that, a row each */
+    .sh-hero .sh-ctas{display:grid; grid-template-columns:repeat(auto-fit, minmax(max(128px, 50% - 7px), 1fr));}
+    .sh-hero .sh-ctas > .sh-cta.sh-cta{padding-left:12px; padding-right:12px;}
+  }
+  .sh-hero .sh-gift svg{width:19px; height:19px; margin-block:-2px; flex:none;}
+
+  /* "buy secret": a rainbow that keeps moving */
+  .sh-hero .sh-cta.sh-secret{
+    color:var(--black);
+    background:linear-gradient(100deg, var(--yellow), #ff8a3d, var(--pink), var(--blue), #9dffb0, var(--yellow)) 0 0/300% 100%;
+    animation:secretFlow 7s linear infinite;
+    transition:transform .2s cubic-bezier(.3,1.6,.5,1);
+  }
+  .sh-hero .sh-secret:active{transform:translate(0,1px) scale(.99);}
+  @media (hover:hover){
+    .sh-hero .sh-secret:hover{transform:translateY(-2px) scale(1.03);}
+  }
+  @keyframes secretFlow{to{background-position:-300% 0;}}
+  @media (prefers-reduced-motion:reduce){
+    .sh-hero .sh-cta.sh-secret{animation:none; transition:none;}
+  }
+
   /* two confetti fields, one per shape of the hero (see DOTS_SHOP_NARROW) */
   .sh-hero .dots-narrow{display:none;}
   @media (max-width:720px){
@@ -217,7 +246,13 @@
   .quiz-teaser .qz-btn:hover{background:var(--white); color:var(--black);}
 
   @media (max-width:720px){
-    .sh-hero .hero-in{grid-template-columns:1fr;}
+    /* heading, paragraph, photo, then the buttons (Jack, Dec 22) */
+    .sh-hero .hero-in{grid-template-columns:minmax(0, 1fr); gap:0;}
+    .sh-hero .hero-text{display:contents;}
+    .sh-hero :is(h1, h2){font-size:40px;}
+    .sh-hero .hero-in .hero-phone{order:1; justify-content:center; gap:16px;}
+    .sh-hero .hero-in .hero-phone img{flex:0 1 auto; width:min(46%, 240px);}
+    .sh-hero .sh-ctas{order:2; margin-top:38px;}
     .plan-cards{grid-template-columns:1fr; max-width:none;}
   }
 

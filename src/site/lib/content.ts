@@ -29,6 +29,8 @@ const DEFAULTS: Record<string, string> = {
   "shop.checkout_url": "https://buy.stripe.com/7sY9AM7pK6706DxgJ28N21d",
   "shop.buy_button": "buy new",
   "shop.buy_refurbished_button": "buy refurbished",
+  "shop.buy_secret_button": "buy secret",
+  "shop.gift_button": "gift a dumbphone",
   "shop.irl_button": "buy IRL",
   "shop.product_name": "dumbphone 2",
   "settings.support_email": "support@dumb.co",
@@ -132,7 +134,7 @@ export const COPY = {
   about: pick(about, "about", ["heading", "body", "more_heading", "more", "sign_off"]),
   shop: {
     ...pick(shop, "shop", [
-      "product_name", "heading", "hero_sub", "buy_button", "buy_refurbished_button", "price", "refurbished_price", "plan_line",
+      "product_name", "heading", "hero_sub", "buy_button", "buy_refurbished_button", "buy_secret_button", "gift_button", "price", "refurbished_price", "plan_line",
       "included_title", "essentials_title",
       "specs_title", "specs_intro", "plans_title", "plans_sub", "plans_note",
       "quiz_button", "reviews_heading", "more_heading", "more", "end_heading", "end_line",

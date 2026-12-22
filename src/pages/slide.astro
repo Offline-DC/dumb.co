@@ -60,10 +60,12 @@
  * payments' CHECKOUT_SLIDE_RETURN_URL); the page also marks the session in
  * sessionStorage, so the confirmation asks /checkout/slide/session/status.
  *
- * Photos: src/site/slide/photos.ts. Not in the nav or the sitemap, noindex,
+ * Photos: src/site/slide/photos.ts. In the sitemap and on Google (title,
+ * description, product data: src/site/slide/SlideMeta.astro), not in the nav;
  * no analytics (the page handles payment).
  */
 import { phIcon, PLANS } from "../site/checkout/shared";
+import SlideMeta from "../site/slide/SlideMeta.astro";
 import CheckoutHead from "../site/checkout/CheckoutHead.astro";
 import Stepper from "../site/checkout/Stepper.astro";
 import OrderCards from "../site/checkout/OrderCards.astro";
@@ -136,7 +138,8 @@ const script = checkoutScript(
 <!doctype html>
 <html lang="en">
 <head>
-  <CheckoutHead title="dumbphone slide pre-order - dumb.co">
+  <CheckoutHead indexed>
+    <SlideMeta page="slide" />
     <style is:inline set:html={slideCss}></style>
     {SIMULATE && <script is:inline set:html={`${simulateJs}\nsimulateSlide(${JSON.stringify({ base, priceCents: PRICE_CENTS, noTwilio: !TWILIO_ENV })});`}></script>}
   </CheckoutHead>
@@ -156,6 +159,7 @@ const script = checkoutScript(
     <p>preparing ur code</p>
     <span class="ph-sr">loading</span>
   </div>
+  <h1 style="position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap">pre-order the dumbphone slide</h1>
   <div class="body">
     <Stepper />
 
@@ -210,7 +214,7 @@ const script = checkoutScript(
 
         <!-- Sold out (the cap is reached, or SLIDE_CAP=0): on opening the page,
              at "continue", or at "place order" (nothing is charged then). -->
-        <section class="screen sl-soldout" data-screen="soldout" hidden>
+        <section class="screen sl-soldout" data-screen="soldout" data-nosnippet hidden>
           <div class="sl-soldout-phones" aria-hidden="true">
             <img src={PHOTOS.pink.large} alt="" width="104" height="130" />
             <img src={PHOTOS.black.large} alt="" width="104" height="130" />

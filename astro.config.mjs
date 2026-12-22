@@ -61,15 +61,12 @@ export default defineConfig({
       customSitemaps: [new URL(`${base}sitemap-products.xml`, site).href],
       filter: (page) => {
         const path = new URL(page).pathname.replace(base, "").replace(/^\/|\.html$/g, "");
-        return !hidden.has(path) && !["faqs", "phone", "setup", "support", "404", "signin", "desktop", "desktop-signin", "order", "activate", "checkout",
+        return !hidden.has(path) && !["faq", "faqs", "phone", "setup", "support", "404", "signin", "desktop", "desktop-signin", "order", "activate", "checkout",
+          // "faq": a 301 to help.dumb.co in Cloudflare; help.dumb.co has its own sitemap
           // noindex pages: listing them here too would tell Google two opposite things
           "mobile", "quiz",
-          // hidden page, reached only by its address
-          "secret",
           // the order confirmation: noindex, reached only from a Stripe payment
-          "thank-you",
-          // the Dumbphone Slide pre-order checkout: noindex, linked only by hand
-          "slide"].includes(path);
+          "thank-you"].includes(path);
       },
     }),
   ],

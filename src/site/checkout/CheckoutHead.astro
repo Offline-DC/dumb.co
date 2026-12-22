@@ -1,18 +1,19 @@
 ---
 /* The <head> of the 4-step checkout pages (dumb.co/checkout, dumb.co/slide):
    meta, icons, Stripe.js, the shared stylesheet (checkout.css) and the fonts.
-   Not in the sitemap, noindex, no analytics (the pages handle payment).
+   No analytics (the pages handle payment). noindex, unless `indexed`: then the
+   page brings its own title and search tags in the slot (dumb.co/slide).
    Anything a page adds (its own styles) goes in the slot, after these. */
 import checkoutCss from "./checkout.css?raw";
 import { PH_FONTS } from "./shared";
-interface Props { title: string }
-const { title } = Astro.props;
+interface Props { title?: string; indexed?: boolean }
+const { title, indexed = false } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 ---
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{title}</title>
-  <meta name="robots" content="noindex, nofollow" />
+  {!indexed && <title>{title}</title>}
+  {!indexed && <meta name="robots" content="noindex, nofollow" />}
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <!-- browser bar colour: the phone flow's off-white page (--ph-bg); the yellow
        is only for the wider layout, whose left column is sunscreen -->

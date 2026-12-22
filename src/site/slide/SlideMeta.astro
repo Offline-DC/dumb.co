@@ -1,0 +1,66 @@
+---
+/* What Google and link previews read about the Dumbphone Slide, for its two
+   pages: dumb.co/secret (the landing) and dumb.co/slide (the pre-order).
+   The one place to change it: titles, descriptions, share image, and the
+   Product data (price, colours, pre-order). Both pages describe the same
+   Product (@id); buying it is always dumb.co/slide.
+   If pre-orders sell out or it starts shipping, change AVAILABILITY. */
+import { getImage } from "astro:assets";
+import pink from "../assets/checkout/slide/slide-pink.png";
+import black from "../assets/checkout/slide/slide-black.png";
+interface Props { page: "secret" | "slide" }
+const { page } = Astro.props;
+const AVAILABILITY = "PreOrder"; // schema.org: PreOrder | InStock | SoldOut
+const PRICE = "95.00";
+const COPY = {
+  secret: {
+    title: "Dumbphone Slide: a slide phone with a keyboard | dumb.co",
+    description: "Meet the Dumbphone Slide, a $95 slide phone with a slide-out keyboard, maps, rideshare, music and texts. Comes in pink or black. Pre-order from dumb.co.",
+  },
+  slide: {
+    title: "Pre-order the Dumbphone Slide, $95 | dumb.co",
+    description: "Pre-order the Dumbphone Slide in pink or black for $95 plus tax, with free shipping. Pick a phone plan, or move the SIM from your dumbphone 2.",
+  },
+}[page];
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const root = new URL(base, Astro.site ?? "https://dumb.co");
+const url = new URL(page, root).href;
+/* absolute and on dumb.co, like the other pages' share image */
+const share = "https://dumb.co/og-image-slide.jpg";
+const shareAlt = "The Dumbphone Slide in pink and black";
+const photos = await Promise.all([pink, black].map(async (src) => new URL((await getImage({ src, width: 700, format: "webp" })).src, root).href));
+const ld = {
+  "@context": "https://schema.org", "@type": "Product", "@id": "https://dumb.co/slide#product",
+  name: "Dumbphone Slide",
+  description: "A slide phone with a slide-out keyboard, maps, rideshare, music, a flash camera, and unlimited calls and texts. On select plans it syncs texts and contacts with your smartphone.",
+  brand: { "@type": "Brand", name: "dumb.co" },
+  color: ["pink", "black"],
+  image: photos,
+  offers: {
+    "@type": "Offer", price: PRICE, priceCurrency: "USD", url: "https://dumb.co/slide",
+    availability: `https://schema.org/${AVAILABILITY}`, itemCondition: "https://schema.org/NewCondition",
+    seller: { "@type": "Organization", "@id": "https://dumb.co/#organization", name: "dumb.co", url: "https://dumb.co/" },
+  },
+};
+---
+  <title>{COPY.title}</title>
+  <meta name="description" content={COPY.description} />
+  <link rel="canonical" href={url} />
+  {/* the preview build (SITE_BASE) is a copy of dumb.co: never index it */}
+  {base !== "/" && <meta name="robots" content="noindex, nofollow" />}
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content={url} />
+  <meta property="og:title" content={COPY.title} />
+  <meta property="og:description" content={COPY.description} />
+  <meta property="og:image" content={share} />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content={shareAlt} />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content={COPY.title} />
+  <meta name="twitter:description" content={COPY.description} />
+  <meta name="twitter:image" content={share} />
+  <meta name="twitter:image:alt" content={shareAlt} />
+  <script type="application/ld+json" is:inline set:html={JSON.stringify(ld).replace(/</g, "\\u003c")} />
