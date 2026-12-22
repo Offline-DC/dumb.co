@@ -51,11 +51,11 @@
   .sh-hero .sh-ctas{grid-auto-flow:row; grid-template-columns:repeat(2, minmax(0, 1fr));}
   .sh-hero .sh-ctas > :is(.sh-secret, .sh-gift, .sh-cta:first-child:nth-last-child(3)){grid-column:1 / -1;}
   @media (max-width:720px){ .sh-hero .sh-ctas{display:grid; grid-template-columns:minmax(0, 1fr);} }
-  .sh-hero .sh-gift svg{width:19px; height:19px; flex:none;}
+  .sh-hero .sh-gift svg{width:19px; height:19px; margin-block:-2px; flex:none;}
 
   /* "buy secret": a rainbow that keeps moving */
   .sh-hero .sh-cta.sh-secret{
-    min-height:62px; color:var(--black);
+    color:var(--black);
     background:linear-gradient(100deg, var(--yellow), #ff8a3d, var(--pink), var(--blue), #9dffb0, var(--yellow)) 0 0/300% 100%;
     animation:secretFlow 7s linear infinite;
     transition:transform .2s cubic-bezier(.3,1.6,.5,1);
