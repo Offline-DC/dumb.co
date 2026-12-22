@@ -81,18 +81,34 @@ function slidePage(F) {
     else F.promoMsg(`${code}: ${(r && r.error && r.error.message) || "couldn't add that gift card. try again."}`);
   }
 
-  // Opened with a gift card (?code=): the session is made straight away, for
-  // the answer so far ("No" until they say), so step 1 already shows the card
-  // on the order, as /checkout does. A changed answer makes it again. Quiet if
+  // A session before "continue", for the answer so far ("No" until they say):
+  // so step 1 can show a gift card on the order, as /checkout does. Quiet if
   // it fails: "continue" tries again and says why.
-  let preview = null; // { answer, done } while one is being made
-  function previewGift() {
-    if (confirmTried || !/^[A-Za-z0-9_-]{1,64}$/.test(F.linkCode)) return;
+  let early = null; // { answer, done } while one is being made
+  function openEarly() {
     const answer = answerCode();
-    if (preview && preview.answer === answer) return;
+    if (early && early.answer === answer) return early.done;
     const mine = { answer, done: openSession(document.createElement("p")).catch(() => false) };
-    preview = mine;
-    mine.done.then(() => { if (preview === mine) preview = null; });
+    early = mine;
+    mine.done.then(() => { if (early === mine) early = null; });
+    return mine.done;
+  }
+  // A card from the link, or one already on the order when the answer changes,
+  // goes on by itself. body[data-gift-loading] is there meanwhile, for styling.
+  let giftLoading = null;
+  const cardWaiting = () => giftCode || F.orderCode || (!linkCodeRead && /^[A-Za-z0-9_-]{1,64}$/.test(F.linkCode));
+  function loadGift() {
+    if (confirmTried || !cardWaiting()) return;
+    const mine = {};
+    giftLoading = mine;
+    document.body.toggleAttribute("data-gift-loading", true);
+    F.redraw();
+    openEarly().then(() => {
+      if (giftLoading !== mine) return; // the answer changed again
+      giftLoading = null;
+      document.body.removeAttribute("data-gift-loading");
+      F.redraw();
+    });
   }
 
   // An error line under the question goes away: near the bottom of the page the
@@ -281,7 +297,7 @@ function slidePage(F) {
       F.relabel();
       F.redraw();
     });
-    previewGift();
+    loadGift();
   }
   answerRadios.forEach((r) => r.addEventListener("change", () => { if (r.checked) setReplacing(r.value); }));
   // Clicking the picked answer again unpicks it. (On a new pick, "click" comes
@@ -518,6 +534,8 @@ function slidePage(F) {
   const phoneLine = () => (replacing === "yes" ? "dumbOS, no SIM: u move the one from ur dumbphone 2" : replacing === "no" ? "dumbOS + SIM card" : "dumbOS");
   return {
     deferSession: true,
+    sessionForCode: openEarly,
+    codeLoading: () => !!giftLoading,
     // before the session: the summaries show the phone at its price
     placeholderSession: () => {
       const price = { minorUnitsAmount: S.PRICE_CENTS };
@@ -538,8 +556,8 @@ function slidePage(F) {
         return false;
       }
       // the session for this answer (made now, or again if the answer changed); unpicked meanwhile: stay here
-      // one already on its way for this answer (previewGift): wait for that one
-      const made = preview && preview.answer === answerCode() ? await preview.done : false;
+      // one already on its way for this answer (openEarly): wait for that one
+      const made = early && early.answer === answerCode() ? await early.done : false;
       return (made || (await openSession())) && !!replacing;
     },
     checkStep2: () => {
@@ -647,7 +665,7 @@ function slidePage(F) {
       // an answer the browser kept from before a reload counts
       const kept = answerRadios.find((r) => r.checked);
       if (kept) setReplacing(kept.value);
-      previewGift();
+      loadGift();
       F.relabel();
       // sold out already? Say so straight away. If this can't be asked, nothing
       // waits on it: making the session (leaving step 1) checks again.

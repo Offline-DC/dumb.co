@@ -26,6 +26,8 @@
  *   addressFailed(ship, msgEl) → "retry" | "stop" | undefined
  *   payCheck(bad), beforePay(), detailsBody(body), detailsFailed(err, ur),
  *   beforeConfirm(), confirmFailed(r), payReason(err)
+ *   sessionForCode()  a code was entered before there's a session: make one → true once it's ready
+ *   codeLoading()     the page is putting a code on by itself (the code box waits)
  * CFG.giftCardsOnly: every code must be cleared by offline-payments first
  * (/slide); without it, a code goes straight to Stripe if that can't be asked.
  *
@@ -1038,7 +1040,11 @@ function createCheckoutFlow(CFG, page) {
         promoApply.disabled = true;
         setPromoBusy(true);
         let r;
-        try { r = await inQueue(() => applyCode(code)); }
+        try {
+          // no session yet (/slide, step 1): the page makes one to put the code on
+          if (!actions && hk.sessionForCode && !(await hk.sessionForCode())) throw new Error("no_session");
+          r = await inQueue(() => applyCode(code));
+        }
         catch { r = { type: "error", error: { message: "couldn't check that code. try again." } }; }
         setPromoBusy(false);
         if (r.type === "error") { $("[data-promo-msg]").textContent = r.error.message; promoApply.disabled = false; promoInput.focus(); }
@@ -1759,7 +1765,7 @@ function createCheckoutFlow(CFG, page) {
         const haveTax = taxShown(s, t);
         const tags = (notes, opts) => phTags(s, notes, opts);
         const anyCode = !!((s.discountAmounts || []).find((d) => d.promotionCode) || planPromo);
-        if (phPromo) phPromo.hidden = anyCode || !session; // the "add promotion code" button goes once a code is on (/slide: nothing to put one on before there's a session)
+        if (phPromo) phPromo.hidden = anyCode || !!(hk.codeLoading && hk.codeLoading()); // the "add promotion code" button goes once a code is on, or while the page is putting one on
 
         // Step 1: phone card (pink), then a yellow card per case colour.
         // Wider screens: just the phone and the cases ("ur phone", 1866:4929);
