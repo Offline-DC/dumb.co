@@ -3,13 +3,39 @@
     /* "Yes" / "No": each path's own parts (before an answer, neither) */
     body:not([data-slide-path="yes"]) [data-slide-path-only="yes"],
     body:not([data-slide-path="no"]) [data-slide-path-only="no"]{display:none !important;}
-    /* colour: like the case card's swatches, under the phone card */
-    .sl-colours{display:flex; flex-direction:column; gap:8px; padding:16px; border:1px solid var(--ph-stroke); border-radius:16px;}
-    .sl-colours .ph-swatches{margin-left:-8px;}
+    /* The fills follow the phone's colour (Figma "dumb plan", color=pink | black/gray).
+       Pink: as on /checkout. Black: "fill" for "pink fill", and a picked card is
+       dark with light text. The pay button keeps its own pink (--ph-flowers). */
+    body[data-ph-step][data-slide-colour="black"]{--ph-pink-fill:var(--ph-fill); --ph-pink:var(--ph-dark);}
+    body[data-ph-step][data-slide-colour="black"] :is(.ph-badge, .ph-badge-inline){color:var(--ph-on-dark);}
+    body[data-ph-step][data-slide-colour="black"] .plan:has(input:checked) :is(.plan-head, .plan-line, .ph-then){color:var(--ph-on-dark);}
+    body[data-ph-step][data-slide-colour="black"] .plan:has(input:checked) .ph-radio .on{filter:brightness(0) invert(.98);}
+    body[data-ph-step][data-slide-colour="black"] .plan:has(input:checked) .ph-badge{background:var(--ph-bg); color:var(--ph-strong);}
+    /* Colour, under the phone card: photos of the Slide (Figma "slides", 2087:9631,
+       but with the photo kept 80px tall, not 48), each with its name always
+       under it, so the choice never rests on seeing the colour. Each keeps its
+       own fill, whichever is picked. The ring (Figma's "focus") marks the picked
+       one, whose name is bold, and the one Tab is on, whose name is underlined. */
+    .sl-pics{display:flex; gap:16px; padding-top:8px;}
+    .sl-pic{--fill:var(--ph-fill); --ring:var(--ph-strong); --hover:#0f0f0f0d; --press:#0f0f0f1a; --over:transparent; flex:none; display:flex; flex-direction:column; align-items:center; gap:8px; margin:0; padding:0; border:0; background:none; font:inherit; letter-spacing:inherit; color:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent;}
+    .sl-pic[data-colour="pink"]{--fill:#ff7df240; --ring:var(--ph-flowers);} /* not --ph-pink-fill: grey while black is picked */
+    .sl-pic-card{position:relative; display:block; padding:8px; border-radius:8px; background:linear-gradient(var(--over), var(--over)), var(--fill);}
+    .sl-pic img{display:block; width:64px; height:80px; object-fit:contain;}
+    .sl-pic-name{font-size:14px; line-height:1.5; letter-spacing:-.28px; color:var(--ph-weak);}
+    .sl-pic[aria-checked="true"] .sl-pic-name{font-weight:700; color:var(--ph-strong);}
+    @media (hover:hover){ .sl-pic:hover{--over:var(--hover);} } /* Figma: interaction/hover + press "(secondary)" on black, "inverted" on pink: the same dark tint in light mode */
+    .sl-pic:active{--over:var(--press);}
+    .sl-pic:is([aria-checked="true"], :focus-visible) .sl-pic-card::after{content:""; position:absolute; inset:-4px; border:2px solid var(--ring); border-radius:12px; pointer-events:none;}
+    .sl-pic:focus-visible{outline:none;}
+    .sl-pic:focus-visible .sl-pic-name{text-decoration:underline; text-underline-offset:3px;}
+    .sl-pic:disabled{--over:transparent; opacity:.38; cursor:default;}
+    .sl-number{white-space:nowrap;}
     /* the question: plan cards' look, stacked, "No" (the usual answer) first with a "most common" tag */
     .sl-q{display:flex; flex-direction:column; gap:16px;}
     .sl-q .plans{display:flex; flex-direction:column; gap:12px;}
-    .sl-common{display:inline-block; margin-left:8px; padding:2px 8px; border-radius:10px; background:var(--ph-sunscreen); color:var(--ph-strong); font-weight:400; font-size:12px; line-height:16px; vertical-align:1px; white-space:nowrap;}
+    @media not all and (max-width:600px){ .sl-q{max-width:520px;} } /* as step 2's plan cards (checkout.css: form > .group) */
+    /* the pink label (.ph-badge, as "4 months free") sits at the right: .plan-head is space-between */
+    .sl-q .plan-head{justify-content:space-between;}
     /* sold out: the steps' look (Cheltenham heading, the phones on the pink card, the dark button), centred */
     .sl-soldout{display:flex; flex-direction:column; align-items:center; gap:16px; max-width:520px; margin:0 auto; padding:48px 24px 64px;}
     .sl-soldout[hidden]{display:none;}
@@ -38,10 +64,6 @@
     .sl-code[readonly]{opacity:.6;}
     .sl-verified{display:flex; gap:8px; align-items:flex-start; margin:0; padding:16px; border-radius:8px; background:#14140c0d;}
     .sl-verified img{flex:none; width:16px; height:16px; margin-top:4px;}
-    .sl-ship{color:var(--ph-strong) !important;}
     @media (max-width:600px){ .sl-link{padding:10px 0;} }
-    /* dev server only, PUBLIC_ORDER_API_URL unset: can't miss it */
-    .sl-dev-warn{position:sticky; top:0; z-index:10; margin:0; padding:12px 24px; background:#df1b41; color:#fff; font:700 15px/1.4 -apple-system, BlinkMacSystemFont, sans-serif;}
-    .sl-dev-warn code{font-weight:800;}
     /* "check again" inside an error line (an order whose status couldn't be read) */
     .msg .sl-link{flex:none; padding:0; white-space:nowrap; font-size:inherit; color:inherit;}

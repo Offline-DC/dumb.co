@@ -6,10 +6,10 @@
  *
  *   createCheckoutFlow({ ...CFG, thankYou: slideThankYou }, slidePage);
  *
- * CFG.slide: { TWILIO_API_URL, DEV_NO_TWILIO, PRICE_CENTS, PHOTOS }.
+ * CFG.slide: { TWILIO_API_URL, DEV_NO_TWILIO, PRICE_CENTS, PHOTOS, DEFAULT_COLOUR }.
  *
- *   1 phone   the Slide, a required colour (pink / black, none at first) and
- *             the required "Are you replacing your Dumbphone 2?" Yes / No.
+ *   1 phone   the Slide, its colour (pink / black; black unless changed) and
+ *             the required "r u replacing ur dumbphone 2?" yes / no.
  *             Leaving step 1 makes the Stripe session for that answer.
  *   2 plan    "No": the plan cards, as /checkout.
  *     verify  "Yes": the Dumbphone 2's number → a texted 6-digit code (checked
@@ -25,14 +25,13 @@ function slidePage(F) {
   const { $, api } = F;
   const S = CFG.slide;
   const $$ = (sel) => [...document.querySelectorAll(sel)];
-  const SHIP_WHEN = "shipment expected late January or early February";
-  const SHIP_LINE = `${SHIP_WHEN}.`;
+  const SHIP_WHEN = "ships late january or early february";
   const SESSION_RENEW_MS = 55 * 60 * 1000; // offline-payments' sessions last 60 minutes: renew a little before
   const RENEWED = "this checkout timed out, so we started a fresh one. everything u typed is still here: enter ur card again, then place ur order.";
   const NOT_CHARGED = "ur card hasn't been charged.";
 
   // ---- Page state
-  let colour = null;     // "pink" | "black"
+  let colour = S.DEFAULT_COLOUR; // "pink" | "black"; always one of them
   let replacing = null;  // "yes" | "no"
   let swapPhone = "";    // the digits the code went to
   let swapToken = null;  // from /slide_swap/verify; memory only
@@ -79,6 +78,41 @@ function slidePage(F) {
     if (gen !== sessionGen) return; // dropped meanwhile: the next session tries it
     giftCode = null;
     if (!r || r.type === "error") F.promoMsg(`${code}: ${(r && r.error && r.error.message) || "couldn't add that gift card. try again."}`);
+  }
+
+  // An error line under the question goes away: near the bottom of the page the
+  // browser would snap the page up to the new bottom. Its height is kept as
+  // padding while the page glides there (the same smooth scroll as closing
+  // "compare plans"), then taken back. The question also stays where it is on
+  // screen when the phone card above it gets a line taller or shorter.
+  const question = $(".sl-q");
+  let msgRoomTimer = 0, msgRoomFrame = 0, msgRoomEnd = null;
+  function dropMsgRoom() {
+    clearTimeout(msgRoomTimer);
+    cancelAnimationFrame(msgRoomFrame);
+    document.documentElement.style.overflowAnchor = "";
+    if (msgRoomEnd) { window.removeEventListener("scrollend", msgRoomEnd); msgRoomEnd = null; }
+    question.style.paddingBottom = "";
+  }
+  function glideAfter(change) { // change: clears the line(s), and whatever goes with that
+    const y = window.scrollY, height = question.offsetHeight; // with the room of a glide still under way
+    const place = () => question.getBoundingClientRect().top + window.scrollY;
+    const from = place();
+    dropMsgRoom();
+    document.documentElement.style.overflowAnchor = "none"; // placed here, not by the browser as well (that would stop the glide)
+    change();
+    const gone = Math.max(0, height - question.offsetHeight);
+    const top = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    if (gone) question.style.paddingBottom = `${gone}px`;
+    const stay = y + place() - from;
+    if (y > 0 && Math.abs(window.scrollY - stay) >= 1) window.scrollTo({ top: stay, behavior: "instant" });
+    if (!gone) { msgRoomFrame = requestAnimationFrame(() => { msgRoomFrame = requestAnimationFrame(dropMsgRoom); }); return; }
+    if (window.scrollY <= top + 1 || matchMedia("(prefers-reduced-motion: reduce)").matches) return dropMsgRoom();
+    msgRoomEnd = () => { if (window.scrollY <= top + 1) dropMsgRoom(); }; // not the end of the small scroll just above
+    window.addEventListener("scrollend", msgRoomEnd);
+    msgRoomTimer = setTimeout(dropMsgRoom, 1500); // no scrollend (older Safari), or the scroll was cut short
+    // two frames on, so the placing above is on screen before the glide starts
+    msgRoomFrame = requestAnimationFrame(() => { msgRoomFrame = requestAnimationFrame(() => window.scrollTo({ top, behavior: "smooth" })); });
   }
 
   // ---- The session
@@ -195,21 +229,19 @@ function slidePage(F) {
   const stepMsg = () => (F.step === 4 ? payMsg : F.step === 3 ? $("[data-ph-ship-msg]")
     : F.step === 2 ? (replacing === "yes" ? swapMsgEl() : $("[data-plan-msg]")) : step1Msg);
 
-  // ---- Colour (required, nothing picked at first)
+  // ---- Colour (black is already picked in the page's markup; changing it is optional)
+  // Tab stops on each colour without picking it, as on the plan cards; Space
+  // or Enter picks the focused one, the arrow keys move and pick.
   const swatches = $$("[data-colour]");
-  const syncSwatchTab = () => swatches.forEach((b, i) => { b.tabIndex = (colour ? b.dataset.colour === colour : i === 0) ? 0 : -1; });
   function setColour(c) {
     colour = c;
+    document.body.dataset.slideColour = c; // the cards' fills follow it (slide.css)
     swatches.forEach((b) => b.setAttribute("aria-checked", b.dataset.colour === c ? "true" : "false"));
-    $("[data-colour-caption]").textContent = c;
-    $("[data-colour-msg]").textContent = "";
-    step1Msg.textContent = "";
-    syncSwatchTab();
+    glideAfter(() => { step1Msg.textContent = ""; });
     F.redraw();
   }
   swatches.forEach((b) => b.addEventListener("click", () => setColour(b.dataset.colour)));
-  syncSwatchTab();
-  $("[data-colours] .ph-swatches").addEventListener("keydown", (e) => {
+  $("[data-colours]").addEventListener("keydown", (e) => {
     const i = swatches.indexOf(document.activeElement);
     if (i < 0 || !["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(e.key)) return;
     e.preventDefault();
@@ -217,24 +249,50 @@ function slidePage(F) {
     next.focus(); next.click();
   });
 
-  // ---- Are you replacing your Dumbphone 2? (required, step 1)
+  // ---- r u replacing ur dumbphone 2? (required, step 1)
   const answerRadios = $$("input[name=replacing]");
   function setReplacing(value) {
     if (value === replacing) return;
     const was = replacing;
     replacing = value;
-    document.body.dataset.slidePath = value;
-    $("[data-replacing-msg]").textContent = "";
-    step1Msg.textContent = "";
-    if (value !== "yes") resetSwap(); // "No": the token goes
-    // step 2 is a different step now: it, and what follows, has to be done again
-    if (was) F.phMax = 1;
-    F.relabel();
-    F.redraw();
+    glideAfter(() => {
+      if (value) document.body.dataset.slidePath = value;
+      else delete document.body.dataset.slidePath; // unpicked: neither path
+      $("[data-replacing-msg]").textContent = "";
+      step1Msg.textContent = "";
+      if (value !== "yes") resetSwap(); // "No", or unpicked: the token goes
+      // step 2 is a different step now: it, and what follows, has to be done again
+      if (was) F.phMax = 1;
+      F.relabel();
+      F.redraw();
+    });
   }
   answerRadios.forEach((r) => r.addEventListener("change", () => { if (r.checked) setReplacing(r.value); }));
+  // Clicking the picked answer again unpicks it. (On a new pick, "click" comes
+  // before "change", so `replacing` is still the old answer here.)
+  answerRadios.forEach((r) => r.addEventListener("click", () => {
+    if (r.checked && replacing === r.value) { r.checked = false; setReplacing(null); }
+  }));
   // Enter on an answer picks it; it never submits the form
-  document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.name === "replacing") { e.preventDefault(); e.target.click(); } });
+  document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.name === "replacing") { e.preventDefault(); if (!e.target.checked) e.target.click(); } });
+
+  // Tab / Shift+Tab stop on each answer without picking it, as on the plan
+  // cards (flow.js); browsers otherwise leave a radio group after one stop.
+  // Coming in, start at the first answer going forward, the last going back.
+  let tabDir = 0;
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey) return;
+    const i = answerRadios.indexOf(e.target);
+    const next = i < 0 ? null : answerRadios[i + (e.shiftKey ? -1 : 1)];
+    if (next) { e.preventDefault(); next.focus(); return; }
+    tabDir = e.shiftKey ? -1 : 1;
+    setTimeout(() => { tabDir = 0; });
+  });
+  document.addEventListener("focusin", (e) => {
+    if (!tabDir || !answerRadios.includes(e.target) || answerRadios.includes(e.relatedTarget)) return;
+    const start = answerRadios[tabDir > 0 ? 0 : answerRadios.length - 1];
+    if (e.target !== start) start.focus();
+  });
 
   // ---- "Yes": verify the Dumbphone 2 by a texted code
   const phoneInput = $("#swap-phone");
@@ -252,7 +310,7 @@ function slidePage(F) {
     else swapMsgEl().replaceChildren(text); // one node: the line's warning icon stays beside it
   };
   const twilio = (path, body) => (S.DEV_NO_TWILIO
-    // dev server without PUBLIC_ORDER_API_URL: never reach for production (the red line at the top says why)
+    // dev server without PUBLIC_ORDER_API_URL: never reach for production ("send code" says why)
     ? Promise.reject(Object.assign(new Error("dev_no_twilio"), { status: 0 }))
     : fetch(S.TWILIO_API_URL + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
       .then(async (res) => {
@@ -337,10 +395,11 @@ function slidePage(F) {
     no.closest(".plan").scrollIntoView({ block: "center", behavior: "smooth" });
   });
   const ERRORS = {
-    invalid_phone: "That doesn’t look like a US phone number. Check it and try again.",
-    too_many_requests: "Too many tries. Wait a bit, then try again.",
-    send_failed: "Couldn’t send a text right now, try again.",
-    invalid_code: "That code isn’t right or has expired. Check it, or resend a new one.",
+    invalid_phone: "that doesn’t look like a US phone number. check it and try again.",
+    too_many_requests: "too many tries. wait a bit, then try again.",
+    dev_no_twilio: "dev server: no texting backend is set (PUBLIC_ORDER_API_URL), so no code was sent.",
+    send_failed: "couldn’t send a text right now, try again.",
+    invalid_code: "that code isn’t right or has expired. check it, or resend a new one.",
   };
   // A plan set to cancel can't be swapped (offline-dc-twilio says so once the
   // right code is in, or offline-payments at Pay). Told where "already
@@ -353,15 +412,16 @@ function slidePage(F) {
     const line = F.el("span");
     const mail = F.el("a", null, "support@dumb.co");
     mail.href = "mailto:support@dumb.co";
-    line.append("the plan on this number is set to cancel, so it can’t be swapped for a Slide. answer No to get a Slide with a new plan, or email ", mail, " to keep ur plan first.");
+    line.append("the plan on this number is set to cancel, so it can’t be swapped for a dumbphone slide. answer “no” to get one with a new plan, or email ", mail, " to keep ur plan first.");
     say(line);
   }
   const swapError = (err) => {
     const code = err && err.message;
     if (ERRORS[code]) return ERRORS[code];
     if (err && err.status === 429) return ERRORS.too_many_requests;
-    return "Couldn’t reach us just now. Check ur connection and try again.";
+    return "couldn’t reach us just now. check ur connection and try again.";
   };
+  const pretty = (digits) => nationalOf(digits).replace(/^(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3");
   let swapBusy = false;
   async function sendCode(digits) {
     if (swapBusy) return;
@@ -376,6 +436,7 @@ function slidePage(F) {
       await twilio("/slide_swap/start", { phone: digits });
       swapPhone = digits;
       codeInput.value = "";
+      $("[data-swap-number]").textContent = pretty(digits);
       swapStep("code");
       startResendTimer();
       codeInput.focus();
@@ -390,7 +451,6 @@ function slidePage(F) {
   sendBtn.addEventListener("click", () => sendCode(digitsOf(phoneInput.value)));
   phoneInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sendCode(digitsOf(phoneInput.value)); } });
   resendBtn.addEventListener("click", () => { codeInput.value = ""; sendCode(swapPhone); });
-  const masked = (digits) => `(•••) •••-${digits.slice(-4)}`;
   // The code is checked as soon as it has 6 digits: typed, pasted or filled in from the text.
   async function verifyCode() {
     const code = digitsOf(codeInput.value);
@@ -404,7 +464,7 @@ function slidePage(F) {
       if (!r || typeof r.swap_token !== "string" || !r.swap_token) throw new Error("invalid_code");
       swapToken = r.swap_token;
       stopResendTimer();
-      $("[data-swap-verified]").textContent = `Verified: the Slide will replace the Dumbphone 2 on ${masked(swapPhone)}. You pay $95 for the phone; your plan doesn’t change.`;
+      $("[data-swap-verified]").textContent = `ur number is verified. ur plan and ${pretty(swapPhone)} will move to ur new dumbphone slide when u put ur current SIM in it.`;
       swapStep("verified");
       F.redraw();
     } catch (err) {
@@ -439,7 +499,7 @@ function slidePage(F) {
 
   // ---- The hooks (see flow.js)
   const DIMS = { small: [64, 80], large: [104, 130], thumb: [36, 45] };
-  const phoneLine = () => (replacing === "yes" ? "dumbOS, no SIM: u move the one from ur Dumbphone 2" : replacing === "no" ? "dumbOS + SIM card" : "dumbOS");
+  const phoneLine = () => (replacing === "yes" ? "dumbOS, no SIM: u move the one from ur dumbphone 2" : replacing === "no" ? "dumbOS + SIM card" : "dumbOS");
   return {
     deferSession: true,
     // before the session: the summaries show the phone at its price
@@ -453,39 +513,41 @@ function slidePage(F) {
       : ["", "continue to info", "continue to pay", "place order"][n - 1]),
     // the plan counts only on "No": on "Yes" there is none, whatever was picked before
     noPlan: () => replacing !== "no",
-    checkPhone: () => {
-      let first = null;
-      if (!colour) { $("[data-colour-msg]").textContent = "pick a color to continue"; first = swatches[0]; }
-      if (!replacing) { $("[data-replacing-msg]").textContent = "choose yes or no to continue"; first = first || answerRadios[0]; }
-      if (first) { scrollToEl(first.closest(".sl-colours, .sl-q") || first); first.focus({ preventScroll: true }); return false; }
-      return openSession(); // the session for this answer (made now, or again if the answer changed)
+    checkPhone: async () => {
+      if (!replacing) {
+        dropMsgRoom();
+        $("[data-replacing-msg]").textContent = "choose yes or no to continue";
+        scrollToEl(answerRadios[0].closest(".sl-q"));
+        answerRadios[0].focus({ preventScroll: true });
+        return false;
+      }
+      // the session for this answer (made now, or again if the answer changed); unpicked meanwhile: stay here
+      return (await openSession()) && !!replacing;
     },
     checkStep2: () => {
       if (replacing !== "yes") return null; // "No": the plan, as /checkout
       if (swapToken) return true;
       if (cancelBlocked.has(nationalOf(digitsOf(phoneInput.value)))) { planSetToCancel(); return false; } // that number can't
-      say("verify ur Dumbphone number to continue.");
+      say("verify ur dumbphone number to continue.");
       (swapPhone ? codeInput : phoneInput).focus();
       return false;
     },
     beforeGo: async () => !(F.step > 1 && sessionOld()) || renewSession(stepMsg()),
     onStep: (n) => { if (n === 4 && !F.busy) payMsg.textContent = ""; }, // a message from an earlier try doesn't greet them
     // our own name: the session starts on one SKU's price until Pay picks the colour's
-    phoneName: () => `dumbphone slide${colour ? ` · ${colour}` : ""}`,
-    // the shipping date: on the phone card, and under "shipping" in the summaries
-    phoneLines: () => [F.el("p", "ph-weak", phoneLine()), F.el("p", "ph-weak sl-ship", SHIP_LINE)],
+    phoneName: () => `dumbphone slide · ${colour}`,
+    // the shipping date is under "shipping" in the summaries only (shipNote)
+    phoneLines: () => [F.el("p", "ph-weak", phoneLine())],
     shipNote: () => SHIP_WHEN,
     phoneImage: (size) => {
       const [w, h] = DIMS[size] || DIMS.small;
-      const pic = F.img((S.PHOTOS[colour] || S.PHOTOS.black)[size] || S.PHOTOS.black.small, w, h);
-      pic.alt = colour ? `Dumbphone Slide in ${colour}` : "Dumbphone Slide";
+      const pic = F.img(S.PHOTOS[colour][size] || S.PHOTOS[colour].small, w, h);
+      pic.alt = `dumbphone slide in ${colour}`;
       return pic;
     },
     summaryNoPlan: () => {
-      if (replacing !== "yes") return null;
-      const nx = F.el("div", "ph-sum-next");
-      nx.append(F.el("p", "ph-strong", "no monthly charge"), F.el("p", "ph-weak", "ur Dumbphone 2’s plan and number move to the Slide. nothing changes on ur bill."));
-      return nx;
+      if (replacing !== "yes" || F.step === 1) return null; // not on the phone step
+      return F.el("p", "ph-weak ph-indent", "this is a one-time payment for the phone. ur monthly plan stays the same.");
     },
     // offline-payments or Stripe said the session is gone: a new one (step 3: then the address again)
     addressFailed: async (ship, msgEl) => {
@@ -498,9 +560,8 @@ function slidePage(F) {
     // everything the steps ask for, earlier steps first
     payCheck: (bad) => {
       let first = null;
-      if (!colour) { $("[data-colour-msg]").textContent = "pick a color"; first = swatches[0]; }
-      if (!replacing) { $("[data-replacing-msg]").textContent = "choose yes or no"; first = first || answerRadios[0]; }
-      else if (replacing === "yes" && !swapToken) { swapStep(swapPhone ? "code" : "number"); say("verify ur Dumbphone number first."); first = first || (swapPhone ? codeInput : phoneInput); }
+      if (!replacing) { $("[data-replacing-msg]").textContent = "choose yes or no"; first = answerRadios[0]; }
+      else if (replacing === "yes" && !swapToken) { swapStep(swapPhone ? "code" : "number"); say("verify ur dumbphone number first."); first = swapPhone ? codeInput : phoneInput; }
       return first || bad;
     },
     beforePay: async () => { if (sessionOld()) await renewForPay(); },
@@ -517,8 +578,8 @@ function slidePage(F) {
         resetSwap();
         F.phSetStep(2);
         if (reason === "plan_set_to_cancel") planSetToCancel(phone);
-        else say(reason === "already_swapped" ? "That Dumbphone 2 already has a Slide on order. Choose No, or contact support."
-          : "Ur verification ran out. Send a new code to ur Dumbphone and try again.");
+        else say(reason === "already_swapped" ? "that dumbphone 2 already has a dumbphone slide on order. choose “no”, or contact support."
+          : "ur verification ran out. send a new code to ur dumbphone and try again.");
         phoneInput.focus();
         throw Object.assign(new Error(code), { silent: true }); // its message is on the verify step
       }
@@ -562,9 +623,9 @@ function slidePage(F) {
         }
       });
       // dumb.co/slide?type=pink (or black) starts with that colour picked;
-      // anything else, or nothing, starts with none, as before
+      // anything else, or nothing, starts with black
       const asked = String(new URLSearchParams(location.search).get("type") || "").trim().toLowerCase();
-      if (!colour && swatches.some((b) => b.dataset.colour === asked)) setColour(asked);
+      if (swatches.some((b) => b.dataset.colour === asked)) setColour(asked);
       // an answer the browser kept from before a reload counts
       const kept = answerRadios.find((r) => r.checked);
       if (kept) setReplacing(kept.value);
