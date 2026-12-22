@@ -4,12 +4,12 @@
    to the 4:5 frame the checkout's phone pictures use, so they sit on the pink
    card and the cream summary like the Dumbphone 2's. To swap one: replace the
    PNG (transparent, 4:5, any size), keep the name.
-   The picked colour's photo shows; black whenever no colour is picked yet. */
+   The picked colour's photo shows; black until the buyer changes it. */
 import { getImage } from "astro:assets";
 import pink from "../assets/checkout/slide/slide-pink.png";
 import black from "../assets/checkout/slide/slide-black.png";
 
-export const SLIDE_COLOURS = ["pink", "black"] as const;
+export const SLIDE_COLOURS = ["black", "pink"] as const;
 export const SLIDE_DEFAULT_COLOUR = "black";
 
 /* The web sizes Astro makes, at 2x: the step 1 card (64×80 on phones,

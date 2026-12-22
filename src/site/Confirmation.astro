@@ -27,6 +27,7 @@
  * design's own outlined SVG, so it's revealed with a clip, not a stroke trim.
  */
 import checkSvg from "./assets/checkout/confirmation-check.svg?url";
+import simulateJs from "./slide/simulate.js?raw";
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 /* In dev, /__payments is the dev server's pass-through to that URL (astro.config.mjs). */
 const API_URL = import.meta.env.DEV ? "/__payments" : (import.meta.env.VITE_PAYMENT_API_URL || "https://offline-payments-cf16686ef076.herokuapp.com").replace(/\/$/, "");
@@ -38,7 +39,7 @@ const API_URL = import.meta.env.DEV ? "/__payments" : (import.meta.env.VITE_PAYM
       <h1>thank u!</h1>
       <p class="cf-line" data-cf-line="dp2">we’ve sent u an email with the order details.</p>
       <p class="cf-line" data-cf-line="slide" hidden>check ur email for ur receipt.</p>
-      <p class="cf-line" data-cf-line="swap" hidden>Keep using your Dumbphone 2 until the Slide arrives, then move your SIM card over. Your plan and number stay the same.</p>
+      <p class="cf-line" data-cf-line="swap" hidden>keep using ur dumbphone 2 until the dumbphone slide arrives, then move ur SIM card over. ur plan and number stay the same.</p>
     </div>
   </section>
   <section class="cf-feedback" data-cf="processing" hidden>
@@ -60,6 +61,8 @@ const API_URL = import.meta.env.DEV ? "/__payments" : (import.meta.env.VITE_PAYM
     </div>
   </section>
 </div>
+{/* dev server only: answers for /slide's simulated orders (slide/simulate.js) */}
+{import.meta.env.DEV && <script is:inline set:html={`${simulateJs}\nsimulateSlide(${JSON.stringify({ base, priceCents: 9500, noTwilio: false })});`}></script>}
 <script is:inline define:vars={{ API_URL, base }}>
 (function () {
   var show = function (state) {

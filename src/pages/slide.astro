@@ -8,9 +8,9 @@
  * src/site/slide/slide.js. A change to /checkout's look or steps shows here too.
  *
  * Steps: 1 phone → 2 plan | verify → 3 info → 4 pay.
- *   1 phone   the Slide ($95), a required colour (pink / black, none picked at
- *             first) and the required "Are you replacing your Dumbphone 2?"
- *             Yes / No. Continue is refused until both are answered.
+ *   1 phone   the Slide ($95), its colour (pink / black; black unless they
+ *             change it) and the required "r u replacing ur dumbphone 2?"
+ *             Yes / No. Continue is refused until that's answered.
  *   2 plan    "No": the plan cards, as /checkout.
  *     verify  "Yes": the Dumbphone 2's number → a texted 6-digit code, checked
  *             as its 6th digit goes in → a swap token (memory only). A "Yes"
@@ -19,8 +19,8 @@
  *             answer starts the later steps again; "No" drops the token.
  *   3 info    contact, Stripe's address, the two questions (as /checkout).
  *   4 pay     Stripe's card form, "place order".
- * No cases, no promotion codes. "shipment expected late January or early
- * February." is on the step 1 phone card only.
+ * No cases, no promotion codes. "ships late january or early
+ * february" is under "shipping" in the summaries, not on the phone card.
  *
  * Talks to offline-payments (VITE_PAYMENT_API_URL, as /checkout; /__payments
  * on the dev server):
@@ -77,11 +77,8 @@ import Bar from "../site/checkout/Bar.astro";
 import { checkoutScript } from "../site/checkout/client";
 import slideCss from "../site/slide/slide.css?raw";
 import slideJs from "../site/slide/slide.js?raw";
-import { slidePhotos } from "../site/slide/photos";
-import phSwPink from "../site/assets/checkout/figma-phone/swatch-pink.svg?url";
-import phSwPinkOn from "../site/assets/checkout/figma-phone/swatch-pink-selected.svg?url";
-import phSwBlack from "../site/assets/checkout/figma-phone/swatch-black.svg?url";
-import phSwBlackOn from "../site/assets/checkout/figma-phone/swatch-black-selected.svg?url";
+import simulateJs from "../site/slide/simulate.js?raw";
+import { slidePhotos, SLIDE_COLOURS, SLIDE_DEFAULT_COLOUR } from "../site/slide/photos";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const PHOTOS = await slidePhotos();
@@ -92,25 +89,23 @@ const API_URL = import.meta.env.DEV ? "/__payments" : (import.meta.env.VITE_PAYM
 /* offline-dc-twilio: production by default, as on /activate; PUBLIC_ORDER_API_URL
    points it at the sandbox. The dev server never falls back to production: it
    goes through /__twilio (astro.config.mjs) to the PUBLIC_ORDER_API_URL set for
-   dev, and with none set the page says so (DEV_NO_TWILIO). */
+   dev, and with none set "send code" says so (DEV_NO_TWILIO). */
 const TWILIO_ENV = (import.meta.env.PUBLIC_ORDER_API_URL || "").replace(/\/$/, "");
 const TWILIO_API_URL = import.meta.env.DEV ? "/__twilio" : TWILIO_ENV || "https://offline-dc-backend-ba4815b2bcc8.herokuapp.com";
-const DEV_NO_TWILIO = import.meta.env.DEV && !TWILIO_ENV;
+/* Dev server with Stripe's test key: the backend is simulated in the browser
+   (src/site/slide/simulate.js; /slide?simulate=off for the real sandbox). */
+const SIMULATE = import.meta.env.DEV && PUBLISHABLE_KEY.startsWith("pk_test_");
+const DEV_NO_TWILIO = import.meta.env.DEV && !TWILIO_ENV && !SIMULATE;
 const DEV_ON_LIVE = import.meta.env.DEV && PUBLISHABLE_KEY.startsWith("pk_live_");
 
 /* Display only, until the session's own line item is in (Stripe charges the price offline-payments picks). */
 const PRICE_CENTS = 9500;
 
-/* The Slide comes in pink and black only. */
-const COLOURS = [
-  { colour: "pink", swatch: [phSwPink, phSwPinkOn] },
-  { colour: "black", swatch: [phSwBlack, phSwBlackOn] },
-];
 // "No" first: most buyers are getting a new phone. Both stay unpicked: the
 // question is required.
 const ANSWERS = [
-  ["no", "No, it’s a new phone", "a new phone with its own SIM. u pick a plan next.", "most common"],
-  ["yes", "Yes, it’s replacing my Dumbphone 2", "move ur SIM over and keep ur plan and number. we text u a code to check.", null],
+  ["no", "no, it’s a new phone", "a new phone with its own SIM. choose this option if u are buying for someone else or want to link a new smartphone. keep in mind that 1 smartphone can be connected to 1 dumbphone only.", "most common"],
+  ["yes", "yes, it’s replacing my dumbphone 2", "move ur SIM over and keep ur plan and number. we text u a code to check.", null],
 ];
 
 /* The script: /checkout's (src/site/checkout/flow.js) with the Slide's hooks. */
@@ -124,7 +119,7 @@ const script = checkoutScript(
       cases: null, promo: null, planTax: null,
     },
     planFromQuery: false,
-    slide: { TWILIO_API_URL, DEV_NO_TWILIO, PRICE_CENTS, PHOTOS },
+    slide: { TWILIO_API_URL, DEV_NO_TWILIO, PRICE_CENTS, PHOTOS, DEFAULT_COLOUR: SLIDE_DEFAULT_COLOUR },
   },
   `${slideJs}\ncreateCheckoutFlow({ ...CFG, thankYou: slideThankYou }, slidePage);`,
 );
@@ -132,12 +127,12 @@ const script = checkoutScript(
 <!doctype html>
 <html lang="en">
 <head>
-  <CheckoutHead title="Dumbphone Slide pre-order - dumb.co">
+  <CheckoutHead title="dumbphone slide pre-order - dumb.co">
     <style is:inline set:html={slideCss}></style>
+    {SIMULATE && <script is:inline set:html={`${simulateJs}\nsimulateSlide(${JSON.stringify({ base, priceCents: PRICE_CENTS, noTwilio: !TWILIO_ENV })});`}></script>}
   </CheckoutHead>
 </head>
-<body data-ph-view-other>
-  {DEV_NO_TWILIO && <p class="sl-dev-warn" role="alert">dev server: PUBLIC_ORDER_API_URL isn't set, so the "Yes" path can't text a code. Set it to the sandbox (offline-dc-twilio) in <code>.env.development.local</code> and restart npm run dev. It won't fall back to production.</p>}
+<body data-ph-view-other data-slide-colour={SLIDE_DEFAULT_COLOUR}>
   <div class="body">
     <Stepper />
 
@@ -146,36 +141,30 @@ const script = checkoutScript(
       <div class="col">
         <!-- Step 1: the phone (drawn by the script), its colour, then the question -->
         <OrderCards>
-          <div class="sl-colours" data-colours>
-            <span class="ph-strong" id="sl-colour-label">color</span>
-            <div class="ph-swatches" role="radiogroup" aria-labelledby="sl-colour-label" aria-required="true">
-              {COLOURS.map((c) => (
-                <button type="button" class="ph-swatch" role="radio" aria-checked="false" aria-label={c.colour} data-colour={c.colour}>
-                  <img class="off" src={c.swatch[0]} alt="" width="30" height="30" />
-                  <img class="on" src={c.swatch[1]} alt="" width="30" height="30" />
-                </button>
-              ))}
-            </div>
-            <p class="ph-weak" data-colour-caption aria-live="polite">pick a color</p>
-            <p class="msg" data-colour-msg aria-live="polite"></p>
+          <div class="sl-pics" role="radiogroup" aria-label="color" data-colours>
+            {SLIDE_COLOURS.map((c) => (
+              <button type="button" class="sl-pic" role="radio" aria-checked={c === SLIDE_DEFAULT_COLOUR ? "true" : "false"} data-colour={c}>
+                <span class="sl-pic-card"><img src={PHOTOS[c].small} alt="" width="64" height="80" /></span>
+                <span class="sl-pic-name">{c}</span>
+              </button>
+            ))}
           </div>
         </OrderCards>
 
         <section class="sl-q ph-only" data-ph-in="1" aria-labelledby="sl-q-title">
-          <h3 class="ph-h3" id="sl-q-title">Are you replacing your Dumbphone 2?</h3>
-          <div class="plans" role="radiogroup" aria-labelledby="sl-q-title" aria-describedby="sl-q-hint" aria-required="true">
+          <h3 class="ph-h3" id="sl-q-title">r u replacing ur dumbphone 2?</h3>
+          <div class="plans" role="radiogroup" aria-labelledby="sl-q-title" aria-required="true">
             {ANSWERS.map(([v, label, line, tag]) => (
               <label class="plan">
                 <input type="radio" name="replacing" value={v} />
                 <span class="ph-radio" aria-hidden="true"><img class="off" src={phIcon.radioOff} alt="" width="48" height="48" /><img class="on" src={phIcon.radioOn} alt="" width="48" height="48" /></span>
                 <span class="plan-main">
-                  <span class="plan-head"><span class="plan-tier">{label}{tag && <span class="sl-common">{tag}</span>}</span></span>
+                  <span class="plan-head"><span class="plan-tier">{label}</span>{tag && <span class="ph-badge">{tag}</span>}</span>
                   <span class="plan-line">{line}</span>
                 </span>
               </label>
             ))}
           </div>
-          <p class="ph-sub" id="sl-q-hint">Buying for someone else or adding a line? Choose No.</p>
           <p class="msg" data-replacing-msg aria-live="polite"></p>
           <p class="msg" data-step1-msg role="alert"></p>
         </section>
@@ -195,7 +184,7 @@ const script = checkoutScript(
             <img src={PHOTOS.pink.large} alt="" width="104" height="130" />
             <img src={PHOTOS.black.large} alt="" width="104" height="130" />
           </div>
-          <h2 class="ph-h2">the slide is sold out</h2>
+          <h2 class="ph-h2">the dumbphone slide is sold out</h2>
           <p class="ph-sub">pre-orders for the dumbphone slide are closed for now.</p>
           <a class="ph-next sl-soldout-home" href={base}>back to dumb.co</a>
           <p class="ph-weak">questions? email <a href="mailto:support@dumb.co">support@dumb.co</a></p>
@@ -212,18 +201,18 @@ const script = checkoutScript(
 
           <!-- Step 2 on "Yes": verify the Dumbphone 2 by a texted code (no plan anywhere) -->
           <div class="ph-title ph-only" data-ph-in="2" data-slide-path-only="yes">
-            <h2 class="ph-h2">verify ur Dumbphone 2</h2>
-            <p class="ph-sub">You pay $95 for the phone now. No monthly charge: your plan and number stay the same.</p>
+            <h2 class="ph-h2">verify ur dumbphone 2</h2>
+            <p class="ph-sub" data-swap-step="number">enter ur dumbphone number and we’ll text it a code. u can find the number at the top of the dumb down app’s home screen.</p>
           </div>
           <div class="group sl-verify" data-ph-in="2" data-slide-path-only="yes">
             <div class="sl-field" data-swap-step="number">
-              <label class="label" for="swap-phone">Your Dumbphone number</label>
+              <label class="label" for="swap-phone">dumbphone number</label>
               <input class="text-input" id="swap-phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="(202) 555-0123" enterkeyhint="send" />
               <p class="msg" data-swap-msg role="alert"></p>
               <button type="button" class="ph-chip ph-chip-wide" data-swap-send>send code</button>
             </div>
             <div class="sl-field" data-swap-step="code" hidden>
-              <p class="ph-sub">If that number is on an active Dumbphone plan, we just texted it a 6-digit code.</p>
+              <p class="ph-sub">if <span class="sl-number" data-swap-number>that number</span> is on an active dumbphone plan, we just texted it a 6-digit code.</p>
               <label class="label" for="swap-code">6-digit code</label>
               <input class="text-input sl-code" id="swap-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" placeholder="123456" enterkeyhint="done" />
               <p class="sl-status" data-code-status aria-live="polite"></p>
@@ -232,7 +221,7 @@ const script = checkoutScript(
                 <button type="button" class="sl-link" data-swap-resend disabled>resend code</button>
                 <button type="button" class="sl-link" data-swap-change>use a different number</button>
               </div>
-              <p class="ph-weak">Not getting it? <button type="button" class="sl-link" data-choose-no>Choose No</button> or <a href="mailto:support@dumb.co">contact support</a>.</p>
+              <p class="ph-weak">not getting it? <button type="button" class="sl-link" data-choose-no>choose “no”</button> or <a href="mailto:support@dumb.co">contact support</a>.</p>
             </div>
             <div class="sl-field" data-swap-step="verified" hidden>
               <p class="sl-verified"><img src={phIcon.yes} alt="" width="16" height="16" /><span data-swap-verified></span></p>
@@ -245,7 +234,7 @@ const script = checkoutScript(
           <ShippingGroup />
 
           <PayGroup>
-            <p class="terms" data-ph-in="4" data-slide-path-only="yes">You’ll be charged $95 plus tax now, with free shipping. No monthly charge.<br />By confirming your payment, you allow Offline DC Inc. to charge you for this payment in accordance with their terms.</p>
+            <p class="terms" data-ph-in="4" data-slide-path-only="yes">You’ll be charged $95 plus tax now, with free shipping. By confirming your payment, you allow Offline DC Inc. to charge you for this payment in accordance with their terms.</p>
             <p class="terms" data-ph-in="4" data-slide-path-only="no">By confirming your payment, you allow Offline DC Inc. to charge you for this payment and future payments in accordance with their terms.</p>
           </PayGroup>
         </form>
