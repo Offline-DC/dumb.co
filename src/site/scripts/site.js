@@ -151,6 +151,7 @@ const SITE = JSON.parse(document.getElementById('site-data').textContent);
   const SHOP_PHOTOS = SITE.shopPhotos;
   const MEMORY_EVENTS = SITE.memories;
   const ROUTES = SITE.routes;
+  const HELP_FAQ = 'https://help.dumb.co/faq';   // where the FAQ lives now (see openSection)
   const A = { dpadCluster: SITE.dpadCluster };
 
   /* for the bits drawn in the browser (the memories viewer, live reviews) */
@@ -1149,6 +1150,17 @@ function plansDrawer(){}
        After setRoute, so GA records it on /shop and not the page before. */
     if(openKey === 'shop' && wasOpen !== 'shop' && window.dcEcommerce) window.dcEcommerce.viewItem();
   };
+  /* The FAQ moved to help.dumb.co, the help center the support team edits in
+     Front (Offline-DC/help-dumb-co). Opening it from here -- the sidebar, the
+     phone's menu, a [words](/faq) link in the copy -- goes there instead of
+     faq.exe. A request for dumb.co/faq itself is a 301 in Cloudflare
+     (dumb.co > Rules > Redirect Rules). Outermost wrapper, so no /faq entry is
+     pushed onto history on the way out. */
+  const _openSectionHelp = openSection;
+  openSection = function(key){
+    if(key === 'faq'){ location.assign(HELP_FAQ); return; }
+    return _openSectionHelp.apply(this, arguments);
+  };
   const _goHomeRoute = goHome;
   goHome = function(fromRoute){
     _goHomeRoute();
@@ -1163,7 +1175,7 @@ function plansDrawer(){}
     (root || document).querySelectorAll('a[data-slug], a.pmn-row[data-key]').forEach(a => {
       const key = a.dataset.key;
       if(!ROUTES[key]) return;
-      a.setAttribute('href', hrefFor(key));
+      a.setAttribute('href', key === 'faq' ? HELP_FAQ : hrefFor(key));   // so "open in new tab" lands there too
     });
   }
   wireNavLinks();
