@@ -45,6 +45,8 @@ function slidePage(F) {
   let sessionMadeAt = 0;
   let sessionExpired = false; // offline-payments or Stripe said it's no longer open
   let lastShip = null;        // the last complete address { next, phone }: kept across sessions
+  let giftCode = null;        // a gift card to put on the next session: from the link, or off the session before
+  let linkCodeRead = false;
   let confirmTried = false;   // confirm() was called on this session: it may have been paid
 
   const step1Msg = $("[data-step1-msg]");
@@ -63,8 +65,26 @@ function slidePage(F) {
     window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
   };
 
+  // ---- Gift card: a session's code doesn't follow the buyer to the next
+  // one, so it's applied again (a card that can't be used says why).
+  async function applyGift(gen) {
+    if (!linkCodeRead) {
+      linkCodeRead = true;
+      if (!giftCode && /^[A-Za-z0-9_-]{1,64}$/.test(F.linkCode)) giftCode = F.linkCode;
+    }
+    const code = giftCode;
+    if (!code) return;
+    let r;
+    try { r = await F.applyCode(code); } catch { r = null; }
+    if (gen !== sessionGen) return; // dropped meanwhile: the next session tries it
+    giftCode = null;
+    if (!r || r.type === "error") F.promoMsg(`${code}: ${(r && r.error && r.error.message) || "couldn't add that gift card. try again."}`);
+  }
+
   // ---- The session
   function drop() {
+    giftCode = F.orderCode || giftCode;
+    F.promoMsg("");
     sessionGen++;
     mounted = false;
     sessionAnswer = null;
@@ -117,6 +137,8 @@ function slidePage(F) {
     sessionExpired = false;
     sessionMadeAt = Date.now();
     F.render(F.actions.getSession());
+    await applyGift(gen);
+    if (gen !== sessionGen) return false;
     F.look(F.step); // the pay step's card form takes Stripe's own look
     // an address typed for an earlier session goes on this one, shown as its summary with "edit"
     if (keep && (await F.pushAddress(keep.next)) && gen === sessionGen) F.lockShipping(keep.next, keep.phone);
@@ -526,6 +548,7 @@ function slidePage(F) {
     payReason: (err) => {
       const m = String((err && err.message) || "");
       if (/invalid_color/.test(m)) return `pick a color, then try again. ${NOT_CHARGED}`;
+      if (/gift_card/.test(m)) return `that code can't be used on this order. remove it, then try again. ${NOT_CHARGED}`;
       if (/swap_check_failed/.test(m)) return `our payment system didn't answer. try again in a minute. ${NOT_CHARGED}`;
       if (isGone(err)) { sessionExpired = true; return `this checkout timed out. try again and we'll start a fresh one. ${NOT_CHARGED}`; }
       return null;

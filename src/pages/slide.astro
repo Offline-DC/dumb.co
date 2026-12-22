@@ -19,7 +19,9 @@
  *             answer starts the later steps again; "No" drops the token.
  *   3 info    contact, Stripe's address, the two questions (as /checkout).
  *   4 pay     Stripe's card form, "place order".
- * No cases, no promotion codes. "shipment expected late January or early
+ * No cases. Gift cards are the only codes: the box is in the order summary once
+ * there's a session (from step 2; phones: step 4), and dumb.co/slide?code=GIFT-…
+ * is applied when the session is made. "shipment expected late January or early
  * February." is on the step 1 phone card only.
  *
  * Talks to offline-payments (VITE_PAYMENT_API_URL, as /checkout; /__payments
@@ -37,6 +39,9 @@
  *                                         400 swap_not_verified → verify again
  *                                         400 answer_mismatch → back to step 1, new session
  *                                         409 sold_out → sold-out screen
+ *                                         400 gift_cards_only | gift_card_not_valid_here
+ *   POST /checkout/slide/session/promo    { session_id, code } | { session_id, remove_order: true }
+ *                                         as /checkout's; gift cards only
  *   GET  /checkout/slide/session/status   before a session that may have been paid is replaced
  * A session lasts 60 minutes (offline-payments). One that has run out is
  * replaced with a new one for the same answer and colour, keeping everything
@@ -63,6 +68,7 @@ import CheckoutHead from "../site/checkout/CheckoutHead.astro";
 import Stepper from "../site/checkout/Stepper.astro";
 import OrderCards from "../site/checkout/OrderCards.astro";
 import PaySummary from "../site/checkout/PaySummary.astro";
+import PromoBox from "../site/checkout/PromoBox.astro";
 import ScreenError from "../site/checkout/ScreenError.astro";
 import PlanTitle from "../site/checkout/PlanTitle.astro";
 import ContactGroup from "../site/checkout/ContactGroup.astro";
@@ -121,9 +127,11 @@ const script = checkoutScript(
       session: "/checkout/slide/session",
       address: "/checkout/slide/session/address",
       details: "/checkout/slide/session/details",
-      cases: null, promo: null, planTax: null,
+      promo: "/checkout/slide/session/promo",
+      cases: null, planTax: null,
     },
     planFromQuery: false,
+    giftCardsOnly: true,
     slide: { TWILIO_API_URL, DEV_NO_TWILIO, PRICE_CENTS, PHOTOS },
   },
   `${slideJs}\ncreateCheckoutFlow({ ...CFG, thankYou: slideThankYou }, slidePage);`,
@@ -181,6 +189,14 @@ const script = checkoutScript(
         </section>
 
         <PaySummary />
+        <PromoBox label="gift card code" steps="4" />
+        <!-- The field and buttons the box works through, as on /checkout; never shown -->
+        <div class="ph-hide" hidden>
+          <button type="button" data-promo-open></button>
+          <div data-promo-field><input type="text" name="promo" aria-label="gift card code" tabindex="-1" /><button type="button" data-promo-apply></button></div>
+          <button type="button" data-promo-remove></button>
+          <p data-promo-msg></p>
+        </div>
       </div>
     </aside>
 
@@ -245,7 +261,7 @@ const script = checkoutScript(
           <ShippingGroup />
 
           <PayGroup>
-            <p class="terms" data-ph-in="4" data-slide-path-only="yes">You’ll be charged $95 plus tax now, with free shipping. No monthly charge.<br />By confirming your payment, you allow Offline DC Inc. to charge you for this payment in accordance with their terms.</p>
+            <p class="terms" data-ph-in="4" data-slide-path-only="yes">You’ll be charged $95 plus tax now, less any gift card, with free shipping. No monthly charge.<br />By confirming your payment, you allow Offline DC Inc. to charge you for this payment in accordance with their terms.</p>
             <p class="terms" data-ph-in="4" data-slide-path-only="no">By confirming your payment, you allow Offline DC Inc. to charge you for this payment and future payments in accordance with their terms.</p>
           </PayGroup>
         </form>
