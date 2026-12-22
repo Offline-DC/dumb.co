@@ -57,13 +57,12 @@
   .sh-hero .sh-cta.sh-secret{
     position:relative; min-height:62px; font-size:19px; color:var(--black);
     background:linear-gradient(100deg, var(--yellow), #ff8a3d, var(--pink), var(--blue), #9dffb0, var(--yellow)) 0 0/300% 100%;
-    box-shadow:4px 4px 0 var(--black);
     animation:secretFlow 7s linear infinite;
-    transition:transform .2s cubic-bezier(.3,1.6,.5,1), box-shadow .2s;
+    transition:transform .2s cubic-bezier(.3,1.6,.5,1);
   }
-  .sh-hero .sh-secret:active{transform:translate(2px,2px); box-shadow:2px 2px 0 var(--black);}
+  .sh-hero .sh-secret:active{transform:translate(0,1px) scale(.99);}
   @media (hover:hover){
-    .sh-hero .sh-secret:hover{transform:translate(-2px,-3px) scale(1.03); box-shadow:8px 9px 0 var(--black);}
+    .sh-hero .sh-secret:hover{transform:translateY(-2px) scale(1.03);}
   }
   .sh-secret .star{
     position:absolute; overflow:visible; fill:var(--white); stroke:var(--black); stroke-width:1.8;
