@@ -55,7 +55,7 @@
 
   /* "buy secret": a rainbow that keeps moving */
   .sh-hero .sh-cta.sh-secret{
-    min-height:62px; font-size:19px; color:var(--black);
+    min-height:62px; color:var(--black);
     background:linear-gradient(100deg, var(--yellow), #ff8a3d, var(--pink), var(--blue), #9dffb0, var(--yellow)) 0 0/300% 100%;
     animation:secretFlow 7s linear infinite;
     transition:transform .2s cubic-bezier(.3,1.6,.5,1);
