@@ -62,7 +62,7 @@ export default defineConfig({
       filter: (page) => {
         const path = new URL(page).pathname.replace(base, "").replace(/^\/|\.html$/g, "");
         return !hidden.has(path) && !["faq", "faqs", "phone", "setup", "support", "404", "signin", "desktop", "desktop-signin", "order", "activate", "checkout",
-          // "faq": a 301 to help.dumb.co/faq in Cloudflare; help.dumb.co has its own sitemap
+          // "faq": a 301 to help.dumb.co in Cloudflare; help.dumb.co has its own sitemap
           // noindex pages: listing them here too would tell Google two opposite things
           "mobile", "quiz",
           // hidden page, reached only by its address
