@@ -120,17 +120,17 @@ function slidePage(F) {
   // slide.css) for as long as something here is being waited for:
   //   "code"     a gift card from the link, as the page opens: until the new price is drawn, or it's refused
   //   "typed"    the same for one typed into the gift card box
-  //   "session"  "continue": until there's a session
+  //   "session"  a timed-out checkout, on leaving step 2 or 3: until there's a new one
   //   "form"     the info / pay step: until Stripe's form on it has drawn
-  // "preparing ur code" is under the ring only while a code is loading (a new
-  // session puts the order's code on again, so that counts too).
+  // "preparing ur code" is under the ring only for "code" and "typed".
+  // Leaving step 1 has no cover: the spinner in its "continue" button is enough.
   const waits = new Set();
   let focusWas = null;
   function cover(why, on) {
     if (on) waits.add(why); else waits.delete(why);
     const now = waits.size > 0;
     // not on the way out: the text fades with the ring
-    if (now) $("[data-load]").toggleAttribute("data-code", waits.has("code") || waits.has("typed") || (waits.has("session") && !!(giftCode || F.orderCode)));
+    if (now) $("[data-load]").toggleAttribute("data-code", waits.has("code") || waits.has("typed"));
     if (now === document.body.hasAttribute("data-slide-loading")) return;
     if (now) focusWas = document.activeElement;
     document.body.toggleAttribute("data-slide-loading", now);
@@ -180,39 +180,46 @@ function slidePage(F) {
     }, 50);
   }
 
-  // An error line under the question goes away: near the bottom of the page the
-  // browser would snap the page up to the new bottom. Its height is kept as
-  // padding while the page glides there (the same smooth scroll as closing
-  // "compare plans"), then taken back. The question also stays where it is on
-  // screen when the phone card above it gets a line taller or shorter.
+  // An error line under the question goes away: it fades and folds up, and the
+  // page closes in with it (the browser keeps a page that gets shorter at its
+  // bottom, frame by frame), so nothing snaps, on phones too. What moves is a
+  // copy; the line itself is empty at once. The question also stays where it is
+  // on screen when the phone card above it gets a line taller or shorter.
   const question = $(".sl-q");
-  let msgRoomTimer = 0, msgRoomFrame = 0, msgRoomEnd = null;
-  function dropMsgRoom() {
-    clearTimeout(msgRoomTimer);
-    cancelAnimationFrame(msgRoomFrame);
+  let msgFrame = 0;
+  function dropLeaving() { // a line still folding up goes now
+    cancelAnimationFrame(msgFrame);
     document.documentElement.style.overflowAnchor = "";
-    if (msgRoomEnd) { window.removeEventListener("scrollend", msgRoomEnd); msgRoomEnd = null; }
-    question.style.paddingBottom = "";
+    question.querySelectorAll("[data-leaving]").forEach((x) => x.remove());
+  }
+  function foldAway(line) {
+    if (!line.animate || !line.offsetParent || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const copy = line.cloneNode(true);
+    [...copy.attributes].forEach((a) => { if (a.name !== "class") copy.removeAttribute(a.name); });
+    copy.dataset.leaving = "";
+    copy.setAttribute("aria-hidden", "true");
+    const { marginTop } = getComputedStyle(line), height = `${line.getBoundingClientRect().height}px`;
+    line.after(copy);
+    copy.style.overflow = "hidden";
+    copy.style.flex = "none";
+    // the gap above the line closes too
+    copy.animate([
+      { height, marginTop, opacity: 1 },
+      { opacity: 0, offset: 0.6 },
+      { height: "0px", marginTop: `-${getComputedStyle(question).rowGap}`, opacity: 0 },
+    ], { duration: 300, easing: "ease-out", fill: "forwards" }).onfinish = () => copy.remove();
   }
   function glideAfter(change) { // change: clears the line(s), and whatever goes with that
-    const y = window.scrollY, height = question.offsetHeight; // with the room of a glide still under way
+    const y = window.scrollY;
     const place = () => question.getBoundingClientRect().top + window.scrollY;
     const from = place();
-    dropMsgRoom();
-    document.documentElement.style.overflowAnchor = "none"; // placed here, not by the browser as well (that would stop the glide)
+    cancelAnimationFrame(msgFrame);
+    document.documentElement.style.overflowAnchor = "none"; // placed here, not by the browser as well
+    [$("[data-replacing-msg]"), step1Msg].forEach(foldAway);
     change();
-    const gone = Math.max(0, height - question.offsetHeight);
-    const top = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-    if (gone) question.style.paddingBottom = `${gone}px`;
     const stay = y + place() - from;
     if (y > 0 && Math.abs(window.scrollY - stay) >= 1) window.scrollTo({ top: stay, behavior: "instant" });
-    if (!gone) { msgRoomFrame = requestAnimationFrame(() => { msgRoomFrame = requestAnimationFrame(dropMsgRoom); }); return; }
-    if (window.scrollY <= top + 1 || matchMedia("(prefers-reduced-motion: reduce)").matches) return dropMsgRoom();
-    msgRoomEnd = () => { if (window.scrollY <= top + 1) dropMsgRoom(); }; // not the end of the small scroll just above
-    window.addEventListener("scrollend", msgRoomEnd);
-    msgRoomTimer = setTimeout(dropMsgRoom, 1500); // no scrollend (older Safari), or the scroll was cut short
-    // two frames on, so the placing above is on screen before the glide starts
-    msgRoomFrame = requestAnimationFrame(() => { msgRoomFrame = requestAnimationFrame(() => window.scrollTo({ top, behavior: "smooth" })); });
+    msgFrame = requestAnimationFrame(() => { msgFrame = requestAnimationFrame(() => { document.documentElement.style.overflowAnchor = ""; }); });
   }
 
   // ---- The session
@@ -618,7 +625,7 @@ function slidePage(F) {
     noPlan: () => replacing !== "no",
     checkPhone: async () => {
       if (!replacing) {
-        dropMsgRoom();
+        dropLeaving();
         $("[data-replacing-msg]").textContent = "choose yes or no to continue";
         scrollToEl(answerRadios[0].closest(".sl-q"));
         answerRadios[0].focus({ preventScroll: true });
@@ -626,10 +633,8 @@ function slidePage(F) {
       }
       // the session for this answer (made now, or again if the answer changed); unpicked meanwhile: stay here
       // one already on its way for this answer (openEarly): wait for that one
-      return covered("session", async () => {
-        const made = early && early.answer === answerCode() ? await early.done : false;
-        return (made || (await openSession())) && !!replacing;
-      });
+      const made = early && early.answer === answerCode() ? await early.done : false;
+      return (made || (await openSession())) && !!replacing;
     },
     checkStep2: () => {
       if (replacing !== "yes") return null; // "No": the plan, as /checkout
