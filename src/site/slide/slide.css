@@ -33,7 +33,7 @@
     /* the question: plan cards' look, stacked, "No" (the usual answer) first with a "most common" tag */
     .sl-q{display:flex; flex-direction:column; gap:16px;}
     .sl-q .plans{display:flex; flex-direction:column; gap:12px;}
-    @media not all and (max-width:600px){ .sl-q{max-width:520px;} } /* as step 2's plan cards (checkout.css: form > .group) */
+    @media not all and (max-width:741px){ .sl-q{max-width:520px;} } /* as step 2's plan cards (checkout.css: form > .group) */
     /* the pink label (.ph-badge, as "4 months free") sits at the right: .plan-head is space-between */
     .sl-q .plan-head{justify-content:space-between;}
     /* sold out: the steps' look (Cheltenham heading, the phones on the pink card, the dark button), centred */
@@ -47,7 +47,7 @@
     .sl-soldout-phones{display:flex; justify-content:center; gap:16px; margin-bottom:8px; padding:16px 32px; border-radius:16px; background:var(--ph-pink-fill);}
     .sl-soldout-phones img{display:block; width:104px; height:130px; object-fit:contain;}
     .sl-soldout-home{flex:none; width:100%; max-width:360px; margin-top:8px; text-decoration:none;}
-    @media (max-width:600px){ .sl-soldout{padding-top:32px;} .sl-soldout-phones img{width:80px; height:100px;} }
+    @media (max-width:741px){ .sl-soldout{padding-top:32px;} .sl-soldout-phones img{width:80px; height:100px;} }
     /* verify (step 2 on "Yes") */
     .sl-verify{display:flex; flex-direction:column; gap:16px; max-width:520px;}
     .sl-field{display:flex; flex-direction:column; gap:12px;}
@@ -64,6 +64,33 @@
     .sl-code[readonly]{opacity:.6;}
     .sl-verified{display:flex; gap:8px; align-items:flex-start; margin:0; padding:16px; border-radius:8px; background:#14140c0d;}
     .sl-verified img{flex:none; width:16px; height:16px; margin-top:4px;}
-    @media (max-width:600px){ .sl-link{padding:10px 0;} }
+    @media (max-width:741px){ .sl-link{padding:10px 0;} }
     /* "check again" inside an error line (an order whose status couldn't be read) */
     .msg .sl-link{flex:none; padding:0; white-space:nowrap; font-size:inherit; color:inherit;}
+    /* The loading cover (Figma "loading" 2131:1237): the ring, centred on the
+       whole window, while body[data-slide-loading] (slide.js) */
+    .sl-load{position:fixed; inset:0; z-index:20; width:100%; height:100vh; height:100dvh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:24px; background:var(--ph-bg); opacity:0; visibility:hidden; transition:opacity .25s ease-out, visibility 0s .25s;}
+    body[data-slide-loading] .sl-load{opacity:1; visibility:visible; transition:none;}
+    html:has(body[data-slide-loading]){overflow:hidden; scrollbar-gutter:auto;} /* no scrollbar space kept: the cover is the full width */
+    /* a code is loading: "preparing ur code" 24px under the ring, in web/body (17px
+       on phones, tablets and desktops alike, as "Aa typography"). Else just the ring. */
+    .sl-load p{margin:0; font-family:var(--ph-body); font-weight:400; font-size:17px; line-height:1.5; letter-spacing:-.02em; color:var(--ph-strong); text-align:center;}
+    .sl-load:not([data-code]) p, .sl-load[data-code] .ph-sr{display:none;}
+    .sl-load-spin{display:block; flex:none; margin:-3.36px; overflow:visible;} /* the design's 38.4px box: half the stroke hangs outside it */
+    .sl-load-turn{transform-origin:22.56px 22.56px; animation:sl-load-turn 1.4s linear infinite;}
+    .sl-load-arc{stroke-dasharray:.2 1; animation:sl-load-trim 1.4s linear infinite, sl-load-colour 1.4s cubic-bezier(.5,0,.5,1) infinite;}
+    /* 187.2, not the design's 185: the arc is 216deg long, so this is where the end of a loop meets its start */
+    @keyframes sl-load-turn{to{transform:rotate(187.2deg);}}
+    @keyframes sl-load-trim{
+      0%{stroke-dasharray:.2 1; stroke-dashoffset:0; animation-timing-function:cubic-bezier(.5,0,.5,1);}
+      50%{stroke-dasharray:.7813 1; stroke-dashoffset:-.2; animation-timing-function:cubic-bezier(.37,0,.7,.359);}
+      57.143%{stroke-dasharray:.7813 1; stroke-dashoffset:-.2187; animation-timing-function:cubic-bezier(.423,.174,.478,1);}
+      100%{stroke-dasharray:.2 1; stroke-dashoffset:-.8;}
+    }
+    @keyframes sl-load-colour{0%, 100%{stroke:#38abfc;} 50%{stroke:#ff7df2;}}
+    /* reduced motion: a still arc that only changes colour */
+    @media (prefers-reduced-motion:reduce){
+      .sl-load{transition:none;}
+      .sl-load-turn{animation:none;}
+      .sl-load-arc{stroke-dasharray:.7813 1; animation:sl-load-colour 2.8s ease-in-out infinite;}
+    }

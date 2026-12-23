@@ -234,8 +234,10 @@
        shrink-into-the-egg transition, so dismissing it faded out over ~300ms
        rather than just going. Measured: opacity was still 0.59 at 591ms.
        Nothing paints until the shell sets .m-ready, and collapsed is gone
-       outright -- the egg it would shrink into does not exist here. */
-    html:not(.m-ready) #winmodal{display:none !important;}
+       outright -- the egg it would shrink into does not exist here.
+       Not the order confirmation (/thank-you): it stays open, so it shows at
+       once instead of the menu first. */
+    html:not(.m-ready) #winmodal:not(.confirmmode){display:none !important;}
     /* the menu and the wordmark wait for the handset drawing, so they never
        show on bare yellow first (Site.astro sets .art-ready once it is
        decoded) */
