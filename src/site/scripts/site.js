@@ -1160,9 +1160,10 @@ function plansDrawer(){}
     if(openKey === 'shop' && wasOpen !== 'shop' && window.dcEcommerce) window.dcEcommerce.viewItem();
   };
   /* The FAQ moved to help.dumb.co, the help center the support team edits in
-     Front (Offline-DC/help-dumb-co). Opening it from here -- the sidebar, the
-     phone's menu, a [words](/faq) link in the copy -- goes there instead of
-     faq.exe. A request for dumb.co/faq itself is a 301 to help.dumb.co in Cloudflare
+     Front (Offline-DC/help-dumb-co). The nav rows (sidebar, topbar, phone menu)
+     are plain links to it that open a new tab (href in nav.ts); a [words](/faq)
+     link in the copy goes there in this tab, instead of faq.exe. A request for
+     dumb.co/faq itself is a 301 to help.dumb.co in Cloudflare
      (dumb.co > Rules > Redirect Rules). Outermost wrapper, so no /faq entry is
      pushed onto history on the way out. */
   const _openSectionHelp = openSection;
@@ -1193,7 +1194,7 @@ function plansDrawer(){}
      on a /faq link opens that question */
   document.addEventListener('click', (e) => {
     const a = e.target.closest && e.target.closest('a.navitem[data-slug], a[data-go]');
-    if(!a) return;
+    if(!a || a.classList.contains('external')) return;   // the FAQ: a new tab, the browser's to open
     if(e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const key = a.dataset.key || a.dataset.go;
     if(!ROUTES[key]) return;

@@ -15,7 +15,7 @@ import { A } from "./lib/assets";
 import { MEMORIES } from "./lib/data";
 import { REVIEWS } from "./lib/reviews";
 import { lines, paras } from "./lib/html";
-import { NAV, EXE, BLEED, type SectionKey } from "./nav";
+import { NAV, navLink, EXE, BLEED, type SectionKey } from "./nav";
 import Section from "./Section.astro";
 import Analytics from "./Analytics.astro";
 import Ecommerce from "./Ecommerce.astro";
@@ -217,7 +217,7 @@ if (section === "shop") ld.push({
     <aside id="sidebar">
       <div id="logo" onclick="goHome()"><img src={A.logo} width={A.logoSize.width} height={A.logoSize.height} alt="dumb.co" /></div>
       <nav id="navlist">
-        {NAV.map((n) => <a class={`navitem${section === n.key ? " active" : ""}`} data-key={n.key} data-slug={n.slug} href={`${base}${n.slug}`}>{n.label}</a>)}
+        {NAV.map((n) => <a class={`navitem${"href" in n ? " external" : ""}${section === n.key ? " active" : ""}`} data-key={n.key} data-slug={n.slug} {...navLink(n, base)}>{n.label}</a>)}
       </nav>
       <div id="sidebar-foot">
         <a href={`mailto:${c.support_email}`}>{c.support_email}</a>
@@ -264,7 +264,7 @@ if (section === "shop") ld.push({
     <div id="topbar">
       <div id="logo-small" onclick="goHome()"><img src={A.logo} width={A.logoSize.width} height={A.logoSize.height} alt="dumb.co" /></div>
       <div id="topbar-nav">
-        {NAV.map((n) => <a class="navitem" data-key={n.key} data-slug={n.slug} href={`${base}${n.slug}`}>{n.label}</a>)}
+        {NAV.map((n) => <a class={`navitem${"href" in n ? " external" : ""}`} data-key={n.key} data-slug={n.slug} {...navLink(n, base)}>{n.label}</a>)}
       </div>
       <div id="topbar-duck"><img src={A.duckDance} width={A.duckDanceSize.width} height={A.duckDanceSize.height} alt="dumb.co duck, dancing while you browse" /></div>
     </div>
@@ -309,7 +309,7 @@ if (section === "shop") ld.push({
     <div id="deskphone">
       <div class="phone-frame">
         <div class="pf-screen" id="tcl-screen"><div class="pmn"><div class="pmn-list">{NAV.map((n, i) => (
-          <a class={`pmn-row${i === 0 ? " on" : ""}`} data-key={n.key} href={`${base}${n.slug}`} onclick={`phonePick(${i}, event)`}>{n.mlabel ?? n.label.toLowerCase()}</a>
+          <a class={`pmn-row${i === 0 ? " on" : ""}`} data-key={n.key} {...navLink(n, base)} onclick={`phonePick(${i}, event)`}>{n.mlabel ?? n.label.toLowerCase()}</a>
         ))}</div></div></div>
         {/* 800x2400 everywhere but a 2x+ phone. No w-descriptors (see
             A.handset in lib/assets.ts): each source is 1x, so naturalWidth

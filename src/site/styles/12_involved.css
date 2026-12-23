@@ -76,16 +76,6 @@
   }
 
   /* ==========================================================================
-     Month Offline is an outbound link, not an .exe
-     ========================================================================== */
-  a.navitem.external{
-    text-decoration:none; color:var(--black); display:block;
-  }
-  a.navitem.external:hover{
-    background:var(--black); color:var(--yellow); transform:rotate(-2deg) translateX(-3px);
-  }
-
-  /* ==========================================================================
      Community.exe dropdowns (build/parts/11_involved_section.js)
      Native <details>/<summary>, so open/close needs no javascript and the
      keyboard gets it for free.
