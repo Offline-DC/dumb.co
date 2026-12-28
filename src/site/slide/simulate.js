@@ -2,6 +2,8 @@
  * DEV SERVER ONLY: click through dumb.co/slide, paying included, without the
  * slide's backend. slide.astro and Confirmation.astro inline this only under
  * `astro dev` with Stripe's test key; a build never contains it.
+ * Off unless asked for (Dec 28: the Slide now runs on the sandbox, so
+ * /slide on the dev server talks to it by default): add ?simulate=on.
  *
  * The page's own code (flow.js, slide.js) runs unchanged. This answers in the
  * browser what would have gone to:
@@ -17,15 +19,15 @@
  *   texted code                any 6 digits; 000000 is a wrong code
  *   gift card                  any code starting with GIFT: $75 off, after about
  *                              3 seconds in all, as on the live site; others are refused
- *   /slide?simulate=filled     the info step already filled in with a made-up buyer
- *   /slide?simulate=soldout    the sold-out screen
- *   /slide?simulate=off        the real sandbox instead
+ *   /slide?simulate=on         simulated (without it: the real sandbox)
+ *   /slide?simulate=filled     simulated, the info step already filled in with a made-up buyer
+ *   /slide?simulate=soldout    simulated, the sold-out screen
  *
  * Tax is a flat, made-up 8%.
  */
 function simulateSlide({ base, priceCents, noTwilio }) {
   const mode = new URLSearchParams(location.search).get("simulate");
-  const on = mode !== "off";
+  const on = ["on", "filled", "soldout"].includes(mode);
   const TAX = 0.08;
   const SIMULATED_ID = /^cs_test_simulated(New|Swap)/;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -109,7 +111,7 @@ function simulateSlide({ base, priceCents, noTwilio }) {
 
   // ---- Stripe's checkout session, over Stripe's real test forms
   if (!on || typeof window.Stripe !== "function") return;
-  console.info("[slide] simulated checkout: no backend, nothing is charged. /slide?simulate=off uses the real sandbox.");
+  console.info("[slide] simulated checkout: no backend, nothing is charged. /slide without ?simulate uses the real sandbox.");
   const RealStripe = window.Stripe;
   window.Stripe = (key, options) => {
     const stripe = RealStripe(key, options);

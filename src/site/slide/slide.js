@@ -45,6 +45,7 @@ function slidePage(F) {
   let sessionExpired = false; // offline-payments or Stripe said it's no longer open
   let lastShip = null;        // the last complete address { next, phone }: kept across sessions
   let giftCode = null;        // a gift card to put on the next session: from the link, or off the session before
+  let planCode = null;        // a plan code (CHECKOUT_SLIDE_PLAN_CODES, e.g. DUMBSTU) off the session before
   let linkCodeRead = false;
   let confirmTried = false;   // confirm() was called on this session: it may have been paid
 
@@ -79,6 +80,19 @@ function slidePage(F) {
     // refused (a big card on a swap, say): kept, the next session may take it
     if (r && r.type !== "error") giftCode = null;
     else F.promoMsg(`${code}: ${(r && r.error && r.error.message) || "couldn't add that gift card. try again."}`);
+  }
+
+  // A plan code (only for its plan, on a "No") is saved on the session, so it
+  // goes on the next one too. Refused on a "Yes" (no new plan): kept, so it
+  // comes back if they change the answer to "No" again.
+  async function applyPlanCode(gen) {
+    const code = planCode;
+    if (!code) return;
+    let r;
+    try { r = await F.applyCode(code); } catch { r = null; }
+    if (gen !== sessionGen) return;
+    if (r && r.type !== "error") planCode = null;
+    else F.promoMsg(`${code}: ${(r && r.error && r.error.message) || "couldn't add that code. try again."}`);
   }
 
   // A session before "continue", for the answer so far ("No" until they say):
@@ -119,18 +133,19 @@ function slidePage(F) {
   // ---- The loading cover: over the whole window (body[data-slide-loading],
   // slide.css) for as long as something here is being waited for:
   //   "code"     a gift card from the link, as the page opens: until the new price is drawn, or it's refused
-  //   "typed"    the same for one typed into the gift card box
   //   "session"  a timed-out checkout, on leaving step 2 or 3: until there's a new one
   //   "form"     the info / pay step: until Stripe's form on it has drawn
-  // "preparing ur code" is under the ring only for "code" and "typed".
+  // "preparing ur code" is under the ring only for "code".
   // Leaving step 1 has no cover: the spinner in its "continue" button is enough.
+  // A code typed into the box has none either (Dec 28): its "apply" button
+  // spins while it's checked (flow.js), as on /checkout.
   const waits = new Set();
   let focusWas = null;
   function cover(why, on) {
     if (on) waits.add(why); else waits.delete(why);
     const now = waits.size > 0;
     // not on the way out: the text fades with the ring
-    if (now) $("[data-load]").toggleAttribute("data-code", waits.has("code") || waits.has("typed"));
+    if (now) $("[data-load]").toggleAttribute("data-code", waits.has("code"));
     if (now === document.body.hasAttribute("data-slide-loading")) return;
     if (now) focusWas = document.activeElement;
     document.body.toggleAttribute("data-slide-loading", now);
@@ -149,14 +164,6 @@ function slidePage(F) {
     const timer = setTimeout(() => cover(why, true), 100);
     try { return await job(); } finally { clearTimeout(timer); cover(why, false); }
   }
-  // A typed code: flow.js marks its "apply" button busy for as long as it takes.
-  let typedTimer = 0;
-  const applyBtn = $("[data-promo-apply]");
-  new MutationObserver(() => {
-    clearTimeout(typedTimer);
-    if (applyBtn.getAttribute("aria-busy") === "true") typedTimer = setTimeout(() => cover("typed", true), 100);
-    else cover("typed", false);
-  }).observe(applyBtn, { attributes: true, attributeFilter: ["aria-busy"] });
   // Stripe's form on a step: its frame has a height once it has drawn. After
   // FORM_MS the step shows anyway, so a form that fails can't trap anyone.
   const FORM_MS = 20000;
@@ -225,6 +232,7 @@ function slidePage(F) {
   // ---- The session
   function drop() {
     giftCode = F.orderCode || giftCode;
+    planCode = F.planCode || planCode; // read before F.dropSession() forgets it
     F.promoMsg("");
     sessionGen++;
     mounted = false;
@@ -279,6 +287,8 @@ function slidePage(F) {
     sessionMadeAt = Date.now();
     F.render(F.actions.getSession());
     await applyGift(gen);
+    if (gen !== sessionGen) return false;
+    await applyPlanCode(gen);
     if (gen !== sessionGen) return false;
     F.look(F.step); // the pay step's card form takes Stripe's own look
     // an address typed for an earlier session goes on this one, shown as its summary with "edit"
@@ -344,6 +354,14 @@ function slidePage(F) {
     colour = c;
     document.body.dataset.slideColour = c; // the cards' fills follow it (slide.css)
     swatches.forEach((b) => b.setAttribute("aria-checked", b.dataset.colour === c ? "true" : "false"));
+    // the address follows (?type=, as the shop links it), so a reload or a
+    // shared link keeps the colour; replaced, not a new history entry, and the
+    // step flow.js keeps in history.state stays
+    const u = new URL(location.href);
+    if (u.searchParams.get("type") !== c) {
+      u.searchParams.set("type", c);
+      history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+    }
     glideAfter(() => { step1Msg.textContent = ""; });
     F.redraw();
   }

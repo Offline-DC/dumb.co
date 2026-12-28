@@ -19,7 +19,9 @@
  *             answer starts the later steps again; "No" drops the token.
  *   3 info    contact, Stripe's address, the two questions (as /checkout).
  *   4 pay     Stripe's card form, "place order".
- * No cases. Gift cards are the only codes. The box is in the order summary on
+ * No cases. Codes: gift cards, and the plan codes offline-payments lists in
+ * CHECKOUT_SLIDE_PLAN_CODES (DUMBSTU), which only take money off the plan, on
+ * a "No" (shown as a plan discount, as on /checkout). The box is in the order summary on
  * every step (phones: steps 1 and 4). A card entered on step 1, or in the link
  * (dumb.co/slide?code=GIFT-…), makes the session early so it shows right away.
  * "ships late january or early february" is under "shipping" in the summaries, not on the phone card.
@@ -41,7 +43,8 @@
  *                                         409 sold_out → sold-out screen
  *                                         400 gift_cards_only | gift_card_not_valid_here
  *   POST /checkout/slide/session/promo    { session_id, code } | { session_id, remove_order: true }
- *                                         as /checkout's; gift cards only
+ *                                         | { session_id, remove_plan: true }
+ *                                         as /checkout's; gift cards and listed plan codes
  *   GET  /checkout/slide/session/status   before a session that may have been paid is replaced
  * A session lasts 60 minutes (offline-payments). One that has run out is
  * replaced with a new one for the same answer and colour, keeping everything
@@ -100,8 +103,8 @@ const API_URL = import.meta.env.DEV ? "/__payments" : (import.meta.env.VITE_PAYM
    dev, and with none set "send code" says so (DEV_NO_TWILIO). */
 const TWILIO_ENV = (import.meta.env.PUBLIC_ORDER_API_URL || "").replace(/\/$/, "");
 const TWILIO_API_URL = import.meta.env.DEV ? "/__twilio" : TWILIO_ENV || "https://offline-dc-backend-ba4815b2bcc8.herokuapp.com";
-/* Dev server with Stripe's test key: the backend is simulated in the browser
-   (src/site/slide/simulate.js; /slide?simulate=off for the real sandbox). */
+/* Dev server with Stripe's test key: /slide?simulate=on simulates the backend
+   in the browser (src/site/slide/simulate.js); without it, the real sandbox. */
 const SIMULATE = import.meta.env.DEV && PUBLISHABLE_KEY.startsWith("pk_test_");
 const DEV_NO_TWILIO = import.meta.env.DEV && !TWILIO_ENV && !SIMULATE;
 const DEV_ON_LIVE = import.meta.env.DEV && PUBLISHABLE_KEY.startsWith("pk_live_");
@@ -198,13 +201,18 @@ const script = checkoutScript(
         </section>
 
         <PaySummary />
-        <PromoBox label="gift card code" />
+        <PromoBox label="gift card or promo code" />
         <!-- The field and buttons the box works through, as on /checkout; never shown -->
         <div class="ph-hide" hidden>
           <button type="button" data-promo-open></button>
-          <div data-promo-field><input type="text" name="promo" aria-label="gift card code" tabindex="-1" /><button type="button" data-promo-apply></button></div>
+          <div data-promo-field><input type="text" name="promo" aria-label="gift card or promo code" tabindex="-1" /><button type="button" data-promo-apply></button></div>
           <button type="button" data-promo-remove></button>
           <p data-promo-msg></p>
+          <!-- A plan code (DUMBSTU): what flow.js keeps it in; the summary shows it as a tag -->
+          <div data-plan-promo hidden>
+            <span data-plan-promo-code></span><button type="button" data-plan-promo-remove></button>
+            <span data-plan-promo-label></span><p data-plan-promo-msg></p>
+          </div>
         </div>
       </div>
     </aside>
