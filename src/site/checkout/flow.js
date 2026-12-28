@@ -338,6 +338,8 @@ function createCheckoutFlow(CFG, page) {
         pushAddress: (next) => pushAddress(next), lockShipping: (next, phone) => lockShipping(next, phone), onShip: (ev, fn) => onShip(ev, fn),
         // codes: the one Stripe has applied, one from the link (?code=), and applying one
         get orderCode() { return actions ? orderCode() : null; }, get linkCode() { return linkCode; },
+        // the plan code on the session (not a dev demo), for /slide to put on its next session
+        get planCode() { try { return planPromo && !planPromo.demo ? planPromo.code : null; } catch { return null; } },
         applyCode: (code) => inQueue(() => applyCode(code)), promoMsg: (text) => { $("[data-promo-msg]").textContent = text; },
         el: (...a) => el(...a), img: (...a) => img(...a), tidy: (v) => tidy(v), stateName: (c) => stateName(c),
       };
@@ -1918,7 +1920,8 @@ function createCheckoutFlow(CFG, page) {
           const nr = el("div", "ph-row");
           // the label keeps one line; "$25.99/mo + tax" may break before "+ tax"
           nr.append(el("span", "ph-strong ph-nowrap", "next monthly charge"), el("span", "ph-sum-next-val", giftS && nS ? "free" : perMoS.replace(/\u00a0\+\u00a0/, " +\u00a0")));
-          nx.append(nr, el("p", "ph-weak", (giftS ? `${planPromo.label}, then ${perMoS}. ` : "")
+          // free months end ("…, then $x/mo"); a money-off code just says what it takes off
+          nx.append(nr, el("p", "ph-weak", (giftS ? (nS ? `${planPromo.label}, then ${perMoS}. ` : `${planPromo.label}. `) : "")
             + "ur first plan payment is due 8 days after ur phone ships - even if u haven’t activated it. u’ll be billed monthly after that, for 4 months minimum."));
           nx.dataset.phSumGrow = "next";
           sum.push(nx);
@@ -2020,6 +2023,8 @@ function createCheckoutFlow(CFG, page) {
         $("#payment-element").replaceChildren();
         checkout = actions = shippingEl = paymentEl = null;
         session = null; sessionId = null;
+        // a plan code was saved on that session: the page puts it on the next one (F.planCode)
+        try { planPromo = null; renderPlanPromo(); } catch {} // (not set up yet: nothing to forget)
         clearTimeout(addressTimer);
         sentAddress = ""; shipNow = null; shipLocked = null; sentEmail = ""; shipRebuilt = false; shipReady = Promise.resolve();
         $("[data-ship-summary]").hidden = true;
@@ -2162,6 +2167,8 @@ function createCheckoutFlow(CFG, page) {
           if (details && details.shipping_restored) {
             throw Object.assign(new Error("ur shipping was updated. check ur total, then pay again."), { shown: true });
           }
+          // The plan code doesn't cover this plan (or there's no plan): it won't be used.
+          if (details && details.plan_promo_removed) { planPromo = null; renderPlanPromo(); }
 
           // Billing = shipping. While the address form is up, the card box
           // offers "billing is same as shipping"; once the form is swapped for
